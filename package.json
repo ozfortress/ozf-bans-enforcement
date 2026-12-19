@@ -2,6 +2,7 @@
   "name": "ozf-bans-enforcement",
   "private": true,
   "scripts": {
-    "check:docs": "node scripts/check-docs.mjs"
+    "check:docs": "node scripts/check-docs.mjs",
+    "verify:plugin-contract": "node scripts/verify-plugin-contract.mjs"
   }
 }

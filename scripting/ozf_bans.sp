@@ -11,55 +11,57 @@
  */
 
 #include <sourcemod>
-#include <sdktools>
-#include <dbi>
 #include <basecomm>
+#include <ripext>
+
+#pragma semicolon 1
+#pragma newdecls required
+
+#define PLUGIN_VERSION   "3.0.0"
+#define API_CHECK_PATH   "/api/v1/bans/check"
+#define API_USER_AGENT   "ozf-bans-enforcement/3.0.0"
+#define API_TIMEOUT_MIN  1.0
+#define API_TIMEOUT_MAX  60.0
+#define LOG_THROTTLE_SEC 30.0
 
 public Plugin myinfo =
 {
     name        = "ozfortress Bans Enforcement",
     author      = "ozfortress",
     description = "Enforces bans, including comms bans, from ozfortress on any server",
-    version     = "2.0.3",
+    version     = PLUGIN_VERSION,
     url         = "https://github.com/ozfortress/ozf-bans-enforcement",
 };
 
 ConVar    g_bWarn;
 ConVar    g_bEnforce;
 ConVar    g_bEnforceComms;
-Database  g_dbHandle;
-KeyValues g_kvDatabaseConfig;
+ConVar    g_cvApiUrl;
+ConVar    g_cvApiTimeout;
 
-bool      g_HasWarned[MAXPLAYERS + 1];
-bool      g_HasCommsWarned[MAXPLAYERS + 1];
+bool      g_bHasCommsWarned[MAXPLAYERS + 1];
+bool      g_bHasChecked[MAXPLAYERS + 1];
+bool      g_bRequestPending[MAXPLAYERS + 1];
+char      g_sCheckedAuth[MAXPLAYERS + 1][32];
+char      g_sPendingAuth[MAXPLAYERS + 1][32];
+int       g_iRequestToken[MAXPLAYERS + 1];
+float     g_fLastLogTime;
 
 public void OnPluginStart()
 {
     g_bWarn         = CreateConVar("ozf_bans_warn", "1", "Whether to warn players about bans.", FCVAR_NOTIFY, true, 0.0, true, 1.0);
     g_bEnforce      = CreateConVar("ozf_bans_enforce", "0", "Whether to enforce bans.", FCVAR_NOTIFY, true, 0.0, true, 1.0);
     g_bEnforceComms = CreateConVar("ozf_bans_enforce_comms", "0", "Whether to enforce comms bans.", FCVAR_NOTIFY, true, 0.0, true, 1.0);
+    g_cvApiUrl      = CreateConVar("ozf_bans_api_url", "https://bans.sterling.rsl.tf", "Base URL of the ozfortress public ban-check API.", FCVAR_NOTIFY);
+    g_cvApiTimeout  = CreateConVar("ozf_bans_api_timeout", "5.0", "Timeout in seconds for public ban-check API requests.", FCVAR_NOTIFY, true, API_TIMEOUT_MIN, true, API_TIMEOUT_MAX);
 
     HookConVarChange(g_bWarn, ConVarChanged);
     HookConVarChange(g_bEnforce, ConVarChanged);
     HookConVarChange(g_bEnforceComms, ConVarChanged);
-    g_kvDatabaseConfig = CreateKeyValues("ozf_bans_database");
-    KvSetString(g_kvDatabaseConfig, "driver", "mysql");
-    KvSetString(g_kvDatabaseConfig, "host", "139.99.200.223");    // database maintained by ozfortress
-    KvSetString(g_kvDatabaseConfig, "database", "sourcebans");
-    KvSetString(g_kvDatabaseConfig, "user", "ozf_bans_public");    // read-only user with limited scope
-    KvSetString(g_kvDatabaseConfig, "pass", "");                   // no password
-    KvSetString(g_kvDatabaseConfig, "port", "3306");
-    KvSetString(g_kvDatabaseConfig, "timeout", "10");
-    LoadTranslations("ozf_bans.phrases.txt");
-    char error[256];
-    g_dbHandle = SQL_ConnectCustom(g_kvDatabaseConfig, error, sizeof(error), true);
-}
+    HookConVarChange(g_cvApiUrl, ConVarChanged);
 
-public void OnPluginEnd()
-{
-    // Plugin cleanup code here
-    CloseHandle(g_dbHandle);
-    CloseHandle(g_kvDatabaseConfig);
+    g_fLastLogTime = -LOG_THROTTLE_SEC;
+    LoadTranslations("ozf_bans.phrases.txt");
 }
 
 public void ConVarChanged(ConVar convar, const char[] oldValue, const char[] newValue)
@@ -68,21 +70,31 @@ public void ConVarChanged(ConVar convar, const char[] oldValue, const char[] new
     {
         if (StrEqual(newValue, "1"))
         {
-            // check only muted players
-            for (int i = 1; i <= MaxClients; i++)
+            if (GetConVarBool(g_bEnforceComms))
             {
-                if (IsClientConnected(i))
+                for (int i = 1; i <= MaxClients; i++)
                 {
-                    CheckIfClientBannedOrMuted(i, true);
+                    if (!IsClientConnected(i) || IsFakeClient(i))
+                    {
+                        continue;
+                    }
+                    char auth[64];
+                    if (!GetClientAuthId(i, AuthId_Steam2, auth, sizeof(auth)))
+                    {
+                        continue;
+                    }
+                    if (IsValidSteam2(auth))
+                    {
+                        RequestBanCheck(i, auth, true);
+                    }
                 }
             }
         }
-        else {
-            // loop all players
+        else
+        {
             for (int i = 1; i <= MaxClients; i++)
             {
-                g_HasWarned[i]      = false;
-                g_HasCommsWarned[i] = false;
+                g_bHasCommsWarned[i] = false;
             }
         }
     }
@@ -90,43 +102,17 @@ public void ConVarChanged(ConVar convar, const char[] oldValue, const char[] new
     {
         if (StrEqual(newValue, "1"))
         {
-            // loop all players
-            for (int i = 1; i <= MaxClients; i++)
-            {
-                if (IsClientConnected(i))
-                {
-                    char auth[64];
-                    bool success = GetClientAuthId(i, AuthId_Steam2, auth, sizeof(auth));
-                    if (!success)
-                    {
-                        continue;    // No steam id, wait for auth
-                    }
-                    CheckIfClientBannedOrMuted(i, false);
-                }
-            }
+            RecheckAllConnected();
         }
     }
     else if (convar == g_bEnforceComms)
     {
         if (StrEqual(newValue, "1"))
         {
-            // loop all players
-            for (int i = 1; i <= MaxClients; i++)
-            {
-                if (IsClientConnected(i))
-                {
-                    char auth[64];
-                    bool success = GetClientAuthId(i, AuthId_Steam2, auth, sizeof(auth));
-                    if (!success)
-                    {
-                        continue;    // No steam id, wait for auth
-                    }
-                    CheckIfClientBannedOrMuted(i, true);
-                }
-            }
+            RecheckAllConnected();
         }
-        else {
-            // loop all players
+        else
+        {
             for (int i = 1; i <= MaxClients; i++)
             {
                 if (IsClientConnected(i))
@@ -135,6 +121,33 @@ public void ConVarChanged(ConVar convar, const char[] oldValue, const char[] new
                     BaseComm_SetClientGag(i, false);
                 }
             }
+        }
+    }
+    else if (convar == g_cvApiUrl)
+    {
+        if (GetConVarBool(g_bEnforce) || GetConVarBool(g_bEnforceComms))
+        {
+            RecheckAllConnected();
+        }
+    }
+}
+
+void RecheckAllConnected()
+{
+    for (int i = 1; i <= MaxClients; i++)
+    {
+        if (!IsClientConnected(i) || IsFakeClient(i))
+        {
+            continue;
+        }
+        char auth[64];
+        if (!GetClientAuthId(i, AuthId_Steam2, auth, sizeof(auth)))
+        {
+            continue;    // No steam id, wait for auth
+        }
+        if (IsValidSteam2(auth))
+        {
+            RequestBanCheck(i, auth, true);
         }
     }
 }
@@ -146,6 +159,10 @@ public void OnClientAuthorized(int client, const char[] auth)
 
 public void OnClientPutInServer(int client)
 {
+    if (IsFakeClient(client))
+    {
+        return;    // Ignore bots
+    }
     char auth[64];
     bool success = GetClientAuthId(client, AuthId_Steam2, auth, sizeof(auth));
     if (!success)
@@ -155,133 +172,198 @@ public void OnClientPutInServer(int client)
     HandleBanAction(client, auth);
 }
 
-public void HandleBanAction(int client, const char[] auth)
+void HandleBanAction(int client, const char[] auth)
 {
     if (IsFakeClient(client))
     {
         return;    // Ignore bots
     }
-    if (auth[6] != '0')
+    if (!IsValidSteam2(auth))
     {
-        return;    // No steam id, wait for put in server
+        return;
     }
-    if (GetConVarBool(g_bEnforce))
+    if (!GetConVarBool(g_bEnforce) && !GetConVarBool(g_bEnforceComms))
     {
-        CheckIfClientBannedOrMuted(client, false);
+        return;
     }
-    if (GetConVarBool(g_bEnforceComms))
+    RequestBanCheck(client, auth, false);
+}
+
+bool IsValidSteam2(const char[] auth)
+{
+    if (auth[0] == '\0')
     {
-        CheckIfClientBannedOrMuted(client, true);
+        return false;
     }
+    if (StrContains(auth, "STEAM_ID_PENDING") != -1)
+    {
+        return false;
+    }
+    return StrContains(auth, "STEAM_") == 0;
 }
 
 public void OnClientDisconnect(int client)
 {
-    g_HasWarned[client]      = false;
-    g_HasCommsWarned[client] = false;
-}
-
-void IsClientBannedCallback(Database db, DBResultSet results, const char[] error, any data)
-{
-    // LogMessage("Received database query result for client ban check, comms: %d", data != 0);
-    if (error[0] != '\0')
+    if (client < 1 || client > MaxClients)
     {
-        // LogError("ozf-bans: Database query error: %s", error);
-        return;
-    }  
-    if (results == null)
-    {
-        // LogError("ozf-bans: Database query returned no results.");
         return;
     }
-    bool checkComms = data != 0;
+    g_bHasCommsWarned[client] = false;
+    g_bHasChecked[client]     = false;
+    g_bRequestPending[client] = false;
+    g_sCheckedAuth[client][0] = '\0';
+    g_sPendingAuth[client][0] = '\0';
+    g_iRequestToken[client]++;
+}
 
-    bool success = results.FetchRow();
-    if (!success)
+void RequestBanCheck(int client, const char[] auth, bool force)
+{
+    if (client < 1 || client > MaxClients || !IsClientConnected(client) || IsFakeClient(client))
     {
-        if (results.MoreRows == false || results.RowCount == 0){
-            // LogMessage("No ban found for client.");
-            return;    // No ban found
+        return;
+    }
+    if (!IsValidSteam2(auth))
+    {
+        return;
+    }
+    if (!force && g_bHasChecked[client] && StrEqual(g_sCheckedAuth[client], auth))
+    {
+        return;    // Already requested for this client/auth pair
+    }
+
+    char baseUrl[256];
+    g_cvApiUrl.GetString(baseUrl, sizeof(baseUrl));
+    int urlLength = strlen(baseUrl);
+    while (urlLength > 0 && (baseUrl[urlLength - 1] == '/' || baseUrl[urlLength - 1] == ' ' || baseUrl[urlLength - 1] == '\t'))
+    {
+        baseUrl[--urlLength] = '\0';
+    }
+    if (urlLength == 0)
+    {
+        LogThrottled("ozf_bans_api_url is empty; skipping ban check for client %d", client);
+        return;
+    }
+
+    g_iRequestToken[client]++;
+    if (g_iRequestToken[client] <= 0)
+    {
+        g_iRequestToken[client] = 1;
+    }
+    int token = g_iRequestToken[client];
+    g_bHasChecked[client]     = true;
+    g_bRequestPending[client] = true;
+    strcopy(g_sCheckedAuth[client], sizeof(g_sCheckedAuth[]), auth);
+    strcopy(g_sPendingAuth[client], sizeof(g_sPendingAuth[]), auth);
+
+    char url[512];
+    Format(url, sizeof(url), "%s%s", baseUrl, API_CHECK_PATH);
+
+    HTTPRequest request = new HTTPRequest(url);
+    request.AppendQueryParam("steamid", "%s", auth);
+    request.SetHeader("User-Agent", API_USER_AGENT);
+    request.SetHeader("Accept", "application/json");
+
+    int timeout = RoundToNearest(GetConVarFloat(g_cvApiTimeout));
+    if (timeout < 1)
+    {
+        timeout = 1;
+    }
+    request.Timeout = timeout;
+    request.ConnectTimeout = timeout;
+
+    int payload = token * 256 + client;
+    request.Get(OnBanCheckResponse, payload);
+}
+
+void OnBanCheckResponse(HTTPResponse response, any value)
+{
+    int payload = view_as<int>(value);
+    int client = payload % 256;
+    int token = payload / 256;
+
+    if (client < 1 || client > MaxClients || !IsClientConnected(client))
+    {
+        return;
+    }
+    if (!g_bRequestPending[client] || token != g_iRequestToken[client])
+    {
+        return;    // Stale response from an earlier check or session
+    }
+    g_bRequestPending[client] = false;
+
+    if (response.Status != HTTPStatus_OK)
+    {
+        LogThrottled("Ban check for client %d failed with HTTP status %d; failing open", client, response.Status);
+        return;
+    }
+
+    JSONObject data = view_as<JSONObject>(response.Data);
+    if (data == null)
+    {
+        LogThrottled("Ban check for client %d returned no JSON data; failing open", client);
+        return;
+    }
+    if (!data.HasKey("schemaVersion") || !data.HasKey("banned") || !data.HasKey("commsBanned"))
+    {
+        LogThrottled("Ban check for client %d returned an unexpected contract payload; failing open", client);
+        return;
+    }
+    if (data.GetInt("schemaVersion") != 1)
+    {
+        LogThrottled("Ban check for client %d returned unsupported schemaVersion; failing open", client);
+        return;
+    }
+
+    char currentAuth[64];
+    if (!GetClientAuthId(client, AuthId_Steam2, currentAuth, sizeof(currentAuth)))
+    {
+        return;
+    }
+    if (!StrEqual(currentAuth, g_sPendingAuth[client]))
+    {
+        return;    // Client identity changed while the request was in flight
+    }
+
+    ApplyBanResult(client, data.GetBool("banned"), data.GetBool("commsBanned"));
+}
+
+void ApplyBanResult(int client, bool banned, bool commsBanned)
+{
+    if (banned && GetConVarBool(g_bEnforce))
+    {
+        char sClientName[64];
+        GetClientName(client, sClientName, sizeof(sClientName));
+        KickClient(client, "%t", "ozf_bans_kicked");
+        if (GetConVarBool(g_bWarn))
+        {
+            PrintToChatAll("%t", "ozf_bans_warn", sClientName);
         }
     }
-    int authidField;
-    results.FieldNameToNum("authid", authidField); // Shouldn't fail, no need to check
-    // int authidLength;
-    // authidLength = results.FetchSize(authidField); // STRINGS ARE NOT REAAAAAAAAALLLL
-    char authid[MAX_AUTHID_LENGTH];
-    results.FetchString(authidField, authid, MAX_AUTHID_LENGTH);
 
-    // LogMessage("SANITY CHECK: authid from db: %s", authid);
-    for (int i = 1; i <= MaxClients; i++)
+    if (commsBanned && GetConVarBool(g_bEnforceComms))
     {
-        if (!IsClientConnected(i))
+        BaseComm_SetClientMute(client, true);
+        BaseComm_SetClientGag(client, true);
+        if (GetConVarBool(g_bWarn) && !g_bHasCommsWarned[client])
         {
-            // LogMessage("Client %d is not connected, skipping", i);
-            continue;
-        }
-        char clientAuth[64];
-        bool gotAuth = GetClientAuthId(i, AuthId_Steam2, clientAuth, sizeof(clientAuth));
-        if (!gotAuth)
-        {
-            // LogMessage("Client %d has no authid yet, skipping", i);
-            continue;    // No steam id, wait for auth
-        }
-        // LogMessage("Comparing client %d authid %s with ban authid %s", i, clientAuth, authid);  
-        if (StrEqual(authid, clientAuth))
-        {
-            // LogMessage("Client %d matches ban authid %s, applying ban", i, authid);
-            if (checkComms)
-            {
-                // last minute: Check if the convar is still enabled
-                if (!GetConVarBool(g_bEnforceComms))
-                {
-                    // LogMessage("Comms enforcement disabled, skipping client %d", i);
-                    return;
-                }
-                BaseComm_SetClientMute(i, true);
-                BaseComm_SetClientGag(i, true);
-                char sClientName[64];
-                GetClientName(i, sClientName, sizeof(sClientName));
-                if (GetConVarBool(g_bWarn) && !g_HasCommsWarned[i])
-                {
-                    // LogMessage("Muting client %d (%s) for comms ban", i, sClientName);
-                    PrintToChat(i, "%t", "ozf_bans_comms_warn", sClientName);
-                    g_HasCommsWarned[i] = true;
-                }
-            }
-            else {
-                // last minute: Check if the convar is still enabled
-                if (!GetConVarBool(g_bEnforce))
-                {
-                    // LogMessage("Ban enforcement disabled, skipping client %d", i);
-                    return;
-                }
-                char sClientName[64];
-                GetClientName(i, sClientName, sizeof(sClientName));
-                // LogMessage("Kicking client %d (%s) for ban", i, sClientName);
-                KickClient(i, "%t", "ozf_bans_kicked");
-                if (GetConVarBool(g_bWarn))
-                {
-                    PrintToChatAll("%t", "ozf_bans_warn", sClientName);
-                }
-            }
+            char sClientName[64];
+            GetClientName(client, sClientName, sizeof(sClientName));
+            PrintToChat(client, "%t", "ozf_bans_comms_warn", sClientName);
+            g_bHasCommsWarned[client] = true;
         }
     }
 }
 
-void CheckIfClientBannedOrMuted(int client, bool checkComms = false)
+void LogThrottled(const char[] format, any ...)
 {
-    char sQuery[512];
-    char steamid[32];
-    char table[16];
-    LogMessage("Checking bans for client %d, comms: %d", client, checkComms);
-    if (checkComms)
+    float now = GetGameTime();
+    if (now - g_fLastLogTime < LOG_THROTTLE_SEC)
     {
-        Format(table, sizeof(table), "sb_comms");
-    } else {
-        Format(table, sizeof(table), "sb_bans");
+        return;
     }
-    GetClientAuthId(client, AuthId_Steam2, steamid, sizeof(steamid));
-    Format(sQuery, sizeof(sQuery), "SELECT * FROM `%s` WHERE `authid` = '%s' AND `RemoveType` IS NULL AND (`ends` = `created` OR `ends` > UNIX_TIMESTAMP())", table, steamid);
-    g_dbHandle.Query(IsClientBannedCallback, sQuery, checkComms, DBPrio_Normal);
+    g_fLastLogTime = now;
+
+    char buffer[256];
+    VFormat(buffer, sizeof(buffer), format, 2);
+    LogError("ozf-bans: %s", buffer);
 }

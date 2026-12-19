@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "checkedAt": "2026-12-19T00:00:00.000Z",
+  "query": {
+    "type": "steamid",
+    "value": "76561198860265731"
+  },
+  "banned": false,
+  "ban": null,
+  "commsBanned": true,
+  "comms": [
+    {
+      "id": 8,
+      "type": "gag",
+      "reason": "Synthetic comms-only reason",
+      "createdAt": "2026-12-11T00:00:00.000Z",
+      "expiresAt": null,
+      "permanent": true
+    }
+  ]
+}
