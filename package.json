@@ -7,6 +7,7 @@
     "fetch:ripext": "node scripts/fetch-ripext.mjs",
     "verify:plugin-contract": "node scripts/verify-plugin-contract.mjs",
     "verify:plugin-compile": "node scripts/verify-plugin-compile.mjs",
-    "verify:plugin-package": "node scripts/verify-plugin-package.mjs"
+    "verify:plugin-package": "node scripts/verify-plugin-package.mjs",
+    "verify:plugin-smoke": "node scripts/verify-plugin-smoke.mjs"
   }
 }

@@ -115,6 +115,7 @@ pnpm fetch:ripext            # fetch pinned sm-ripext headers into build/plugin/
 pnpm verify:plugin-contract  # verify plugin source against the frozen API contract
 pnpm verify:plugin-compile   # compile with SourceMod 1.12 spcomp
 pnpm verify:plugin-package   # fetch + compile + zip + validate archive contents
+pnpm verify:plugin-smoke     # contract + compile + archive + TF2/SourceMod 1.12 load smoke (Docker)
 pnpm test:ci-triggers        # verify plugin-ci.yml triggers and build.yml tag-only release rules
 ```
 
@@ -124,6 +125,13 @@ Node.js scripts and run on Windows and Linux. `pnpm verify:plugin-package`
 writes `build/ozf_bans.zip` and rejects archives missing the plugin,
 translations, source, README, notices, or license, as well as archives
 containing database credentials, `databases.cfg`, or unexpected files.
+`pnpm verify:plugin-smoke` needs Docker plus the same SourceMod 1.12
+`spcomp`. It boots the digest-pinned `ghcr.io/melkortf/tf2-sourcemod`
+container, installs the SHA-256-pinned sm-ripext 1.3.2 `rip.ext.so`, copies
+`ozf_bans.smx` and its translations, and asserts through RCON and logs that
+the plugin loads with zero errors and the five convars have their documented
+defaults. Smoke logs and the fetched binary live under the ignored
+`build/plugin/smoke/` directory.
 
 GitHub Actions:
 
@@ -131,8 +139,9 @@ GitHub Actions:
   plugin-relevant paths (`scripting/**`, `translations/**`,
   `.github/workflows/plugin-ci.yml`, `scripts/fetch-ripext.*`,
   `scripts/verify-plugin*`), compiles with SourceMod 1.12, validates the
-  contract and package, and uploads the plugin archive as an artifact with
-  read-only permissions and no release or deploy action.
+  contract and package, runs the SourceMod load smoke, and uploads the plugin
+  archive as an artifact with read-only permissions and no release or deploy
+  action.
 - `.github/workflows/build.yml` runs only on `v*` tag pushes to package and
   publish the release archive. Branch and pull-request runs never publish.
 
