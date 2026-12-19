@@ -13,6 +13,7 @@ for file in $staged; do
 	reason=""
 	case "$file" in
 		"$allowlist") continue ;;
+		web/drizzle/*.sql) continue ;;
 		dump.sql|*/dump.sql|*.sql) reason="SQL dump or database file" ;;
 		.omo/*|*/.omo/*) reason="planning/agent state" ;;
 		*.env|*/.*.env|.env|*/.env|.env.*|*/.env.*)

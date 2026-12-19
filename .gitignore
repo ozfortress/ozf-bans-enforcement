@@ -21,8 +21,9 @@ dist/
 *.sql
 dump.sql
 sourcebans-pp/
-# Future synthetic migration fixture explicitly allowed
+# Future synthetic migration fixture and generated Drizzle migrations explicitly allowed
 !web/tests/fixtures/legacy-sample.sql
+!web/drizzle/*.sql
 
 # Uploads and runtime data
 uploads/
