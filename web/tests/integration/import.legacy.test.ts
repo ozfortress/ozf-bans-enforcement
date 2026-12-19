@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sql } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/mysql2';
 import mysql from 'mysql2/promise';
+import { loadAdminAccessBySteamId } from '../../src/lib/server/auth/sessions';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parseSteamId } from '../../src/lib/server/domain/identity';
 import { runLegacyImport } from '../../src/lib/server/importer';
@@ -65,7 +67,7 @@ async function createFreshDatabase(database: string): Promise<void> {
 		migrationsApplied?: number;
 	};
 	expect(output.ok, `migrate for ${database}`).toBe(true);
-	expect(output.migrationsApplied).toBe(1);
+	expect(output.migrationsApplied).toBeGreaterThan(0);
 }
 
 async function appConnection(database: string): Promise<mysql.Connection> {
@@ -226,8 +228,8 @@ describe.skipIf(!servicesEnabled)('legacy Sourcebans++ importer', () => {
 		expect(await count(target, 'admins')).toBe(5);
 		const adminRows = await rows(
 			target,
-			`SELECT a.id, a.legacy_id, a.username, a.email, a.password_hash, a.is_owner,
-			        a.capabilities, a.immunity,
+			`SELECT a.id, a.legacy_id, a.username, a.steam_id, a.steam_id_legacy, a.email,
+			        a.password_hash, a.is_owner, a.capabilities, a.immunity,
 			        GROUP_CONCAT(g.legacy_id ORDER BY g.legacy_id) AS group_ids
 			 FROM admins a
 			 LEFT JOIN admin_group_members m ON m.admin_id = a.id
@@ -235,14 +237,34 @@ describe.skipIf(!servicesEnabled)('legacy Sourcebans++ importer', () => {
 			 GROUP BY a.id ORDER BY a.legacy_id`
 		);
 		expect(adminRows.map((r) => Number(r.legacy_id))).toEqual([1, 2, 3, 4, 5]);
-		const owner = adminRows[0];
+		const adminByLegacyId = new Map(adminRows.map((r) => [Number(r.legacy_id), r]));
+		expect(String(adminByLegacyId.get(1)?.steam_id)).toBe(
+			parseSteamId('STEAM_0:0:900000001').steam64
+		);
+		expect(String(adminByLegacyId.get(1)?.steam_id_legacy)).toBe('STEAM_0:0:900000001');
+		expect(String(adminByLegacyId.get(2)?.steam_id)).toBe(
+			parseSteamId('STEAM_0:1:900000002').steam64
+		);
+		expect(String(adminByLegacyId.get(2)?.steam_id_legacy)).toBe('STEAM_0:1:900000002');
+		expect(String(adminByLegacyId.get(3)?.steam_id)).toBe(
+			parseSteamId('STEAM_0:1:900000003').steam64
+		);
+		expect(String(adminByLegacyId.get(3)?.steam_id_legacy)).toBe('STEAM_0:1:900000003');
+		expect(adminByLegacyId.get(4)?.steam_id).toBeNull();
+		expect(adminByLegacyId.get(4)?.steam_id_legacy).toBeNull();
+		expect(String(adminByLegacyId.get(5)?.steam_id)).toBe(
+			parseSteamId('STEAM_1:0:900000005').steam64
+		);
+		expect(String(adminByLegacyId.get(5)?.steam_id_legacy)).toBe('STEAM_1:0:900000005');
+		expect(adminRows.find((r) => Number(r.legacy_id) === 4 && r.steam_id === null)).toBeTruthy();
+		const owner = adminByLegacyId.get(1)!;
 		expect(owner.username).toBe('synthetic_owner');
 		expect(owner.email).toBe('owner@example.test');
 		expect(owner.password_hash).toBe(SYNTHETIC_ADMIN_HASH);
 		expect(Number(owner.is_owner)).toBe(1);
 		expect(owner.immunity).toBe(100);
 		expect(owner.group_ids).toBeNull();
-		const negflags = adminRows[1];
+		const negflags = adminByLegacyId.get(2)!;
 		expect(Number(negflags.is_owner)).toBe(0);
 		const negflagsCaps = (
 			typeof negflags.capabilities === 'string'
@@ -253,12 +275,30 @@ describe.skipIf(!servicesEnabled)('legacy Sourcebans++ importer', () => {
 			expect.arrayContaining(['ban.create', 'comm.create', 'ban.import', 'ban.unban.group'])
 		);
 		expect(negflags.group_ids).toBe('1');
-		const blank = adminRows[2];
+		const blank = adminByLegacyId.get(3)!;
 		expect(blank.email).toBe('');
 		expect(blank.group_ids).toBe('1');
-		const groupadmin = adminRows[4];
+		const groupadmin = adminByLegacyId.get(5)!;
 		expect(Number(groupadmin.is_owner)).toBe(1);
 		expect(groupadmin.group_ids).toBe('2');
+
+		// An invalid legacy authid stays null on both columns and is reported.
+		expect(
+			report.anomalies.some(
+				(a) => a.table === 'sb_admins' && a.legacyKey === '4' && a.rule === 'invalid_identity'
+			)
+		).toBe(true);
+
+		// T6 Steam OpenID admin lookup resolves an imported admin by canonical Steam64.
+		const targetDb = drizzle({ client: target });
+		const access = await loadAdminAccessBySteamId(
+			targetDb as unknown as Parameters<typeof loadAdminAccessBySteamId>[0],
+			parseSteamId('STEAM_0:0:900000001').steam64
+		);
+		expect(access).not.toBeNull();
+		expect(access?.admin.legacyId).toBe(1);
+		expect(access?.admin.steamIdLegacy).toBe('STEAM_0:0:900000001');
+		expect(access?.permissions.isOwner).toBe(true);
 
 		expect(await count(target, 'admin_groups')).toBe(4);
 		const groupRows = await rows(

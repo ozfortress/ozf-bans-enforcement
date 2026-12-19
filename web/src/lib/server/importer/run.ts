@@ -564,6 +564,8 @@ async function importAdminsAndGroups(
 			tx.insert(admins).values({
 				legacyId: aid,
 				username,
+				steamId: auth.steamId,
+				steamIdLegacy: auth.steamId ? auth.steamIdLegacy : null,
 				email,
 				passwordHash: asString(row.password),
 				capabilities: perms.capabilities,
