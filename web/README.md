@@ -38,3 +38,28 @@ TEST_SERVICES=1 pnpm test:integration -- db
 ```
 
 Node 24 LTS is pinned in the repository `.nvmrc`; pnpm is pinned via `packageManager` in `package.json`.
+
+## Legacy import
+
+The idempotent Sourcebans++ importer lives in `src/lib/server/importer/` and is
+exposed as the callable `runLegacyImport()` for startup wiring, with a CLI
+entrypoint at `scripts/import-legacy.ts`:
+
+```sh
+# Dry-run: maps/validates everything in a rolled-back transaction
+LEGACY_DATABASE_URL=mysql://readonly:pass@host:3306/sourcebans \
+DATABASE_URL=mysql://user:pass@host:3306/ozf_bans \
+pnpm --dir web import:legacy --dry-run
+
+# Real import (no-op once a completed migration_runs marker exists)
+LEGACY_DATABASE_URL=mysql://readonly:pass@host:3306/sourcebans \
+DATABASE_URL=mysql://user:pass@host:3306/ozf_bans \
+pnpm --dir web verify:legacy-import
+```
+
+Against the test stack, `--source sourcebans_legacy` selects the legacy
+database and `--target <url>` overrides `DATABASE_URL`. The command prints one
+JSON reconciliation report with source counts, imported counts, archive
+counts, legacy-to-new ID maps, and anomaly entries. It never prints row values,
+emails, hashes, IPs, tokens, or database URLs, and it never queues Discord
+webhooks.
