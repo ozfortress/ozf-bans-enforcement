@@ -55,6 +55,7 @@ const DEFAULT_SETTINGS: ReadonlyArray<[key: string, value: string, secret?: bool
 	['config.enableprotest', '0'],
 	['config.enablesubmit', '1'],
 	['config.enablesteamlogin', '0'],
+	['steam.api_key', '', true],
 	['config.enablecomms', '1'],
 	['config.enablegroupbanning', '0'],
 	['config.enablefriendsbanning', '0'],
