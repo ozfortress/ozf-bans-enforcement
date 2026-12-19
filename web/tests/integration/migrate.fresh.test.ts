@@ -63,9 +63,10 @@ describe.skipIf(!servicesEnabled)('fresh database migration seed parity', () => 
 			expect(expectedSettingCount).toBe(38);
 
 			const first = runMigrate();
+			// 0000 base schema + 0001 admins steam_id columns.
 			expect(first).toMatchObject({
 				ok: true,
-				migrationsApplied: 1,
+				migrationsApplied: 2,
 				seedRowsInserted: expectedSettingCount + DEFAULT_BAN_REASON_LABELS.length + DEFAULT_DURATION_PRESETS.length,
 				alreadyCurrent: false
 			});

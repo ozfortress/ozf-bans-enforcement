@@ -38,6 +38,8 @@ export const admins = mysqlTable(
 		id: int('id', { unsigned: true }).autoincrement().primaryKey(),
 		legacyId: int('legacy_id', { unsigned: true }),
 		username: varchar('username', { length: 64 }).notNull(),
+		steamId: varchar('steam_id', { length: 64 }),
+		steamIdLegacy: varchar('steam_id_legacy', { length: 64 }),
 		email: varchar('email', { length: 255 }).notNull(),
 		passwordHash: varchar('password_hash', { length: 255 }).notNull(),
 		capabilities: json('capabilities').$type<string[]>().notNull(),
@@ -54,6 +56,7 @@ export const admins = mysqlTable(
 	},
 	(t) => [
 		uniqueIndex('uq_admins_username').on(t.username),
+		uniqueIndex('uq_admins_steam_id').on(t.steamId),
 		uniqueIndex('uq_admins_email').on(t.email),
 		uniqueIndex('uq_admins_legacy_id').on(t.legacyId),
 		index('idx_admins_active').on(t.isActive),
