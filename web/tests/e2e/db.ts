@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
 import bcrypt from 'bcryptjs';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, like, or } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/mysql2';
 import mysql from 'mysql2/promise';
 import {
 	adminGroupMembers,
+	adminGroups,
 	admins,
 	auditLog,
 	demos,
@@ -31,13 +32,24 @@ export async function resetE2eAccounts(): Promise<void> {
 		const existing = await db
 			.select({ id: admins.id })
 			.from(admins)
-			.where(inArray(admins.username, usernames));
+			.where(or(inArray(admins.username, usernames), like(admins.username, 'e2e_perm_%')));
 		const ids = existing.map((row) => row.id);
 		if (ids.length > 0) {
 			await db.delete(sessions).where(inArray(sessions.adminId, ids));
 			await db.delete(passwordResetTokens).where(inArray(passwordResetTokens.adminId, ids));
 			await db.delete(adminGroupMembers).where(inArray(adminGroupMembers.adminId, ids));
 			await db.delete(admins).where(inArray(admins.id, ids));
+		}
+		const staleGroups = await db
+			.select({ id: adminGroups.id })
+			.from(adminGroups)
+			.where(like(adminGroups.name, 'e2e_perm_%'));
+		const staleGroupIds = staleGroups.map((row) => row.id);
+		if (staleGroupIds.length > 0) {
+			await db
+				.delete(adminGroupMembers)
+				.where(inArray(adminGroupMembers.groupId, staleGroupIds));
+			await db.delete(adminGroups).where(inArray(adminGroups.id, staleGroupIds));
 		}
 		const hashCache = new Map<string, string>();
 		const now = new Date();
@@ -236,6 +248,151 @@ export async function countE2eSessions(account: AccountKey): Promise<number> {
 			[admin.id]
 		);
 		return Number(rows[0][0]?.n ?? 0);
+	} finally {
+		await connection.end();
+	}
+}
+
+export async function findE2eAdminByUsername(username: string): Promise<{
+	id: number;
+	username: string;
+	email: string;
+	isOwner: boolean;
+	isActive: boolean;
+	capabilities: string[];
+	removedAt: Date | null;
+} | null> {
+	const connection = await mysql.createConnection({
+		host: E2E_DB.host,
+		port: E2E_DB.port,
+		user: E2E_DB.user,
+		password: E2E_DB.password,
+		database: E2E_DB.database,
+		timezone: 'Z'
+	});
+	try {
+		const db = drizzle({ client: connection });
+		const [row] = await db
+			.select({
+				id: admins.id,
+				username: admins.username,
+				email: admins.email,
+				isOwner: admins.isOwner,
+				isActive: admins.isActive,
+				capabilities: admins.capabilities,
+				removedAt: admins.removedAt
+			})
+			.from(admins)
+			.where(eq(admins.username, username))
+			.limit(1);
+		return row ?? null;
+	} finally {
+		await connection.end();
+	}
+}
+
+export async function findE2eGroupByName(name: string): Promise<{
+	id: number;
+	name: string;
+	capabilities: string[];
+	isOwner: boolean;
+	position: number;
+} | null> {
+	const connection = await mysql.createConnection({
+		host: E2E_DB.host,
+		port: E2E_DB.port,
+		user: E2E_DB.user,
+		password: E2E_DB.password,
+		database: E2E_DB.database,
+		timezone: 'Z'
+	});
+	try {
+		const db = drizzle({ client: connection });
+		const [row] = await db
+			.select({
+				id: adminGroups.id,
+				name: adminGroups.name,
+				capabilities: adminGroups.capabilities,
+				isOwner: adminGroups.isOwner,
+				position: adminGroups.position
+			})
+			.from(adminGroups)
+			.where(eq(adminGroups.name, name))
+			.limit(1);
+		return row ?? null;
+	} finally {
+		await connection.end();
+	}
+}
+
+export async function getE2eGroupMemberIds(groupId: number): Promise<number[]> {
+	const connection = await mysql.createConnection({
+		host: E2E_DB.host,
+		port: E2E_DB.port,
+		user: E2E_DB.user,
+		password: E2E_DB.password,
+		database: E2E_DB.database,
+		timezone: 'Z'
+	});
+	try {
+		const db = drizzle({ client: connection });
+		const rows = await db
+			.select({ adminId: adminGroupMembers.adminId })
+			.from(adminGroupMembers)
+			.where(eq(adminGroupMembers.groupId, groupId));
+		return rows.map((row) => row.adminId);
+	} finally {
+		await connection.end();
+	}
+}
+
+export async function listE2eAudits(filter: {
+	actorName?: string;
+	action?: string;
+	entityType?: string;
+	sinceId?: number;
+} = {}): Promise<
+	Array<{
+		id: number;
+		actorAdminId: number | null;
+		actorName: string | null;
+		action: string | null;
+		entityType: string | null;
+		entityId: number | null;
+		severity: string;
+		metadata: Record<string, unknown> | null;
+	}>
+> {
+	const connection = await mysql.createConnection({
+		host: E2E_DB.host,
+		port: E2E_DB.port,
+		user: E2E_DB.user,
+		password: E2E_DB.password,
+		database: E2E_DB.database,
+		timezone: 'Z'
+	});
+	try {
+		const db = drizzle({ client: connection });
+		const conditions = [];
+		if (filter.actorName !== undefined) conditions.push(eq(auditLog.actorName, filter.actorName));
+		if (filter.action !== undefined) conditions.push(eq(auditLog.action, filter.action));
+		if (filter.entityType !== undefined) conditions.push(eq(auditLog.entityType, filter.entityType));
+		if (filter.sinceId !== undefined) conditions.push(gt(auditLog.id, filter.sinceId));
+		const rows = await db
+			.select({
+				id: auditLog.id,
+				actorAdminId: auditLog.actorAdminId,
+				actorName: auditLog.actorName,
+				action: auditLog.action,
+				entityType: auditLog.entityType,
+				entityId: auditLog.entityId,
+				severity: auditLog.severity,
+				metadata: auditLog.metadata
+			})
+			.from(auditLog)
+			.where(conditions.length > 0 ? and(...conditions) : undefined)
+			.orderBy(asc(auditLog.id));
+		return rows;
 	} finally {
 		await connection.end();
 	}

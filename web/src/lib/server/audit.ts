@@ -23,6 +23,7 @@ export type AuditEntityType =
 	| 'comment'
 	| 'demo'
 	| 'webhook'
+	| 'audit'
 	| 'system';
 
 /**

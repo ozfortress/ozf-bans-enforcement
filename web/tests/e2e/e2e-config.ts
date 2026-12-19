@@ -36,6 +36,20 @@ export const E2E_ACCOUNTS = {
 		capabilities: ['ban.create'],
 		isOwner: false
 	},
+	adminManager: {
+		username: 'e2e_admin_manager',
+		email: 'e2e-admin-manager@example.test',
+		password: 'e2e-admin-manager-password-1',
+		capabilities: ['admin.view', 'admin.create', 'admin.edit', 'admin.delete'],
+		isOwner: false
+	},
+	groupManager: {
+		username: 'e2e_group_manager',
+		email: 'e2e-group-manager@example.test',
+		password: 'e2e-group-manager-password-1',
+		capabilities: ['group.view', 'group.create', 'group.edit', 'group.delete'],
+		isOwner: false
+	},
 	lock: {
 		username: 'e2e_lock',
 		email: 'e2e-lock@example.test',
