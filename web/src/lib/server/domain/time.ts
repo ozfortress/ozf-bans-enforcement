@@ -52,6 +52,12 @@ const DATE_TIME_LOCAL_RE =
 
 const naiveTimestampRe = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,6}))?)?$/;
 
+// Explicit-zone ISO timestamp: date + time + `Z` or `±HH:MM` / `±HHMM`.
+// Calendar validity and offset ranges are validated separately below; this
+// regex only fixes the shape (no `Date.parse` of unvalidated strings).
+const zonedTimestampRe =
+	/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(Z|[+-]\d{2}:?\d{2})$/i;
+
 const formatterCache = new Map<string, Intl.DateTimeFormat>();
 
 function getFormatter(timeZone: string): Intl.DateTimeFormat {
@@ -347,7 +353,22 @@ export function utcToDatetimeLocal(
 	timeZone: string = DEFAULT_SITE_TIMEZONE,
 	options: DateFormatOptions = {}
 ): string {
-	const date = instant instanceof Date ? instant : new Date(instant);
+	let date: Date;
+	if (instant instanceof Date) {
+		date = instant;
+	} else if (typeof instant === 'number') {
+		if (!Number.isFinite(instant)) {
+			throw new ValidationError(ValidationCodes.InvalidDateTime, 'Invalid instant', {
+				field: 'datetime'
+			});
+		}
+		date = new Date(instant);
+	} else {
+		// Never use `new Date(string)`: naive DB/UTC strings would be interpreted
+		// in the server-local timezone. `parseUtcTimestamp` treats naive strings
+		// as UTC and validates explicit-zone strings deterministically.
+		date = parseUtcTimestamp(instant, 'datetime');
+	}
 	const parts = zonedParts(date, timeZone);
 	return formatLocalParts(parts, {
 		seconds: options.includeSeconds || options.includeMilliseconds,
@@ -355,12 +376,31 @@ export function utcToDatetimeLocal(
 	});
 }
 
+/** Extract validated calendar parts from a timestamp regex match. */
+function timestampParts(match: RegExpExecArray, field: string, original: string): LocalDateTimeParts {
+	const millisRaw = match[7] ?? '';
+	const parts: LocalDateTimeParts = {
+		year: Number(match[1]),
+		month: Number(match[2]),
+		day: Number(match[3]),
+		hour: Number(match[4]),
+		minute: Number(match[5]),
+		second: match[6] ? Number(match[6]) : 0,
+		// Truncate beyond millisecond precision (schema is datetime(3)).
+		millisecond: millisRaw ? Number(millisRaw.slice(0, 3).padEnd(3, '0')) : 0
+	};
+	validateCalendarParts(parts, field, original);
+	return parts;
+}
+
 /**
  * Parse a UTC timestamp value coming from the app or database.
  * Naive `YYYY-MM-DD HH:mm[:ss[.SSS]]` / `YYYY-MM-DDTHH:mm...` strings are
  * interpreted as UTC (matching the schema convention); strings with an
- * explicit `Z` or numeric offset are parsed as ISO instants. Naive strings
- * are never interpreted in the server-local timezone.
+ * explicit `Z` or numeric offset are validated component-by-component
+ * (calendar, leap year, hour/minute/second, offset range) and converted with
+ * UTC arithmetic. Naive strings are never interpreted in the server-local
+ * timezone and impossible dates are rejected rather than rolled over.
  *
  * @throws {ValidationError} `invalid_datetime`.
  */
@@ -381,26 +421,27 @@ export function parseUtcTimestamp(value: Date | string, field = 'timestamp'): Da
 
 	const naive = naiveTimestampRe.exec(trimmed);
 	if (naive) {
-		const millisRaw = naive[7] ?? '';
-		const parts: LocalDateTimeParts = {
-			year: Number(naive[1]),
-			month: Number(naive[2]),
-			day: Number(naive[3]),
-			hour: Number(naive[4]),
-			minute: Number(naive[5]),
-			second: naive[6] ? Number(naive[6]) : 0,
-			// Truncate beyond millisecond precision (schema is datetime(3)).
-			millisecond: millisRaw ? Number(millisRaw.slice(0, 3).padEnd(3, '0')) : 0
-		};
-		validateCalendarParts(parts, field, trimmed);
-		return new Date(utcMsFromParts(parts));
+		return new Date(utcMsFromParts(timestampParts(naive, field, trimmed)));
 	}
 
-	// Only accept strings carrying an explicit zone designator from here on.
+	const zoned = zonedTimestampRe.exec(trimmed);
+	if (zoned) {
+		const parts = timestampParts(zoned, field, trimmed);
+		const zone = zoned[8];
+		let offsetMs = 0;
+		if (zone.toUpperCase() !== 'Z') {
+			const sign = zone[0] === '-' ? -1 : 1;
+			const digits = zone.slice(1).replace(':', '');
+			const offsetHours = Number(digits.slice(0, 2));
+			const offsetMinutes = Number(digits.slice(2, 4));
+			if (offsetHours > 23 || offsetMinutes > 59) throw invalid('UTC offset out of range');
+			offsetMs = sign * (offsetHours * 60 + offsetMinutes) * 60_000;
+		}
+		return new Date(utcMsFromParts(parts) - offsetMs);
+	}
+
 	if (!/(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed)) throw invalid('missing UTC offset');
-	const parsedMs = Date.parse(trimmed);
-	if (!Number.isFinite(parsedMs)) throw invalid('unparseable timestamp');
-	return new Date(parsedMs);
+	throw invalid('unparseable timestamp');
 }
 
 export interface ResolveEndDateOptions {

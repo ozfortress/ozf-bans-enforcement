@@ -245,4 +245,74 @@ describe('parseUtcTimestamp', () => {
 			ValidationCodes.InvalidDateTime
 		);
 	});
+
+	it('strictly validates calendar dates, leap years, times, and offsets in explicit-zone timestamps', () => {
+		const invalid = [
+			'2026-02-30T00:00:00Z', // rolled over to Mar 2 by Date.parse
+			'2025-02-29T00:00:00Z', // non-leap year
+			'2026-04-31T12:00:00+10:00',
+			'2026-13-01T00:00:00Z',
+			'2026-00-10T00:00:00Z',
+			'2026-12-00T00:00:00Z',
+			'2026-12-19T24:00:00Z',
+			'2026-12-19T25:00:00Z',
+			'2026-12-19T10:60:00Z',
+			'2026-12-19T10:00:60Z',
+			'2026-12-19T00:00:00+24:00',
+			'2026-12-19T00:00:00+11:60',
+			'2026-12-19T00:00:00ZZ',
+			'2026-12-19T00:00:00+11000',
+			'2026-12-19T00:00:00.1234567890Z'
+		];
+		for (const value of invalid) {
+			expectDomainError(() => parseUtcTimestamp(value), ValidationCodes.InvalidDateTime);
+		}
+
+		// Valid leap day, offsets (with and without colon), fractional truncation.
+		expect(parseUtcTimestamp('2024-02-29T23:59:59.999Z').toISOString()).toBe(
+			'2024-02-29T23:59:59.999Z'
+		);
+		expect(parseUtcTimestamp('2026-04-30T12:00:00+10:00').toISOString()).toBe(
+			'2026-04-30T02:00:00.000Z'
+		);
+		expect(parseUtcTimestamp('2026-12-19T11:00:00+1100').toISOString()).toBe(
+			'2026-12-19T00:00:00.000Z'
+		);
+		expect(parseUtcTimestamp('2026-12-19T00:00:00.123456Z').toISOString()).toBe(
+			'2026-12-19T00:00:00.123Z'
+		);
+	});
+});
+
+describe('server-timezone independence', () => {
+	it('parses naive/UTC strings deterministically regardless of process TZ', () => {
+		const originalTz = process.env.TZ;
+		try {
+			for (const tz of ['UTC', 'America/Los_Angeles', 'Australia/Sydney']) {
+				process.env.TZ = tz;
+				expect(utcToDatetimeLocal('2026-12-19 00:00:00', 'Australia/Sydney'), tz).toBe(
+					'2026-12-19T11:00'
+				);
+				expect(utcToDatetimeLocal('2026-12-19T00:00:00Z', 'Australia/Sydney'), tz).toBe(
+					'2026-12-19T11:00'
+				);
+				expect(utcToDatetimeLocal('2026-12-19 00:00:00+00:00', 'Australia/Sydney'), tz).toBe(
+					'2026-12-19T11:00'
+				);
+				expect(
+					utcToDatetimeLocal(Date.parse('2026-12-19T00:00:00Z'), 'Australia/Sydney'),
+					tz
+				).toBe('2026-12-19T11:00');
+				expect(parseUtcTimestamp('2026-12-19 00:00:00').toISOString(), tz).toBe(
+					'2026-12-19T00:00:00.000Z'
+				);
+				expect(parseUtcTimestamp('2026-12-19T00:00:00Z').toISOString(), tz).toBe(
+					'2026-12-19T00:00:00.000Z'
+				);
+			}
+		} finally {
+			if (originalTz === undefined) delete process.env.TZ;
+			else process.env.TZ = originalTz;
+		}
+	});
 });
