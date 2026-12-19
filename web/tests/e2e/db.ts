@@ -1,11 +1,13 @@
 import { createHash } from 'node:crypto';
 import bcrypt from 'bcryptjs';
-import { inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/mysql2';
 import mysql from 'mysql2/promise';
 import {
 	adminGroupMembers,
 	admins,
+	auditLog,
+	demos,
 	passwordResetTokens,
 	sessions
 } from '../../src/lib/server/db/schema';
@@ -58,6 +60,86 @@ export async function resetE2eAccounts(): Promise<void> {
 				updatedAt: now
 			});
 		}
+	} finally {
+		await connection.end();
+	}
+}
+
+export async function resetE2eEvidence(): Promise<void> {
+	const connection = await mysql.createConnection({
+		host: E2E_DB.host,
+		port: E2E_DB.port,
+		user: E2E_DB.user,
+		password: E2E_DB.password,
+		database: E2E_DB.database,
+		timezone: 'Z'
+	});
+	try {
+		await connection.query("SET time_zone = '+00:00'");
+		const db = drizzle({ client: connection });
+		const usernames = Object.values(E2E_ACCOUNTS).map((account) => account.username);
+		const existing = await db
+			.select({ id: admins.id })
+			.from(admins)
+			.where(inArray(admins.username, usernames));
+		const ids = existing.map((row) => row.id);
+		await db.delete(auditLog).where(eq(auditLog.entityType, 'demo'));
+		if (ids.length > 0) {
+			await db.delete(demos).where(inArray(demos.uploadedBy, ids));
+		}
+	} finally {
+		await connection.end();
+	}
+}
+
+export async function getE2eDemo(id: number): Promise<{
+	id: number;
+	storedFilename: string;
+	originalFilename: string;
+	sha256: string | null;
+	sizeBytes: number | null;
+	uploadedBy: number | null;
+	removedAt: Date | null;
+} | null> {
+	const connection = await mysql.createConnection({
+		host: E2E_DB.host,
+		port: E2E_DB.port,
+		user: E2E_DB.user,
+		password: E2E_DB.password,
+		database: E2E_DB.database,
+		timezone: 'Z'
+	});
+	try {
+		const db = drizzle({ client: connection });
+		const [row] = await db.select().from(demos).where(eq(demos.id, id)).limit(1);
+		return row ?? null;
+	} finally {
+		await connection.end();
+	}
+}
+
+export async function countE2eDemoAudits(id: number, action: string): Promise<number> {
+	const connection = await mysql.createConnection({
+		host: E2E_DB.host,
+		port: E2E_DB.port,
+		user: E2E_DB.user,
+		password: E2E_DB.password,
+		database: E2E_DB.database,
+		timezone: 'Z'
+	});
+	try {
+		const db = drizzle({ client: connection });
+		const rows = await db
+			.select({ id: auditLog.id })
+			.from(auditLog)
+			.where(
+				and(
+					eq(auditLog.entityType, 'demo'),
+					eq(auditLog.entityId, id),
+					eq(auditLog.action, action)
+				)
+			);
+		return rows.length;
 	} finally {
 		await connection.end();
 	}
