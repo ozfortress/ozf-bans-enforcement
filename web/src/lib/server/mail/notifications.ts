@@ -120,9 +120,14 @@ export async function resolveProtestNotificationRecipients(
 ): Promise<NotificationRecipient[]> {
 	const active = eligibleActiveAdmins(await listNotificationCandidates(db));
 	let scope = active;
-	if (options.emailOnlyInvolved === true && options.banAdminId !== null && options.banAdminId !== undefined) {
+	if (options.emailOnlyInvolved === true) {
+		// Restrict strictly to the involved ban admin. If that admin is
+		// unknown, inactive, missing a valid email, or unqualified, notify
+		// nobody rather than broadcasting to every qualified admin.
+		if (options.banAdminId === null || options.banAdminId === undefined) return [];
 		const involved = active.filter((admin) => admin.id === options.banAdminId);
-		if (involved.length > 0) scope = involved;
+		if (involved.length === 0) return [];
+		scope = involved;
 	}
 	const qualified = scope.filter(
 		(admin) =>

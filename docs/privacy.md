@@ -43,6 +43,7 @@ Cells state whether a field can appear in that destination. "Never" means no cod
 | SMTP host and user | Never | Never | Settings page, admin only, masked | Never | Never, omitted | Never | Yes, encrypted setting or environment | Never | Never | Until settings change |
 | SMTP password | Never | Never | Write-only, never rendered | Never | Never, omitted | Never | Encrypted setting or environment secret | Never | Never | Until settings change; rotate after suspected exposure |
 | Mail from address | Never | Never | Settings page, admin only | Never | Never, omitted | Never | Yes | Yes, From header visible to recipients | Never | Until settings change |
+| Mail outbox recipient and body | Never | Never | Never | Never, only used as SMTP envelope/body | Never, omitted | Never | Yes, while pending or retrying in full database; terminal rows are redacted | Yes, pending and retry mail delivery only | Never | Pending/retry rows keep recipient and body until delivered or dead-lettered; terminal rows clear recipient, subject, and body immediately and are purged after 30 days by default |
 | Discord webhook URL | Never | Never | Write-only, masked, settings permission | Delivery target only, never inside payload | Never, omitted | Never | Yes, encrypted at rest | Never | Never | Until webhook deleted; ciphertext in database backup |
 | Webhook encryption key | Never | Never | Never | Never | Never | Never | Environment secret, not part of database dumps | Never | Never | Deployment lifetime; rotate with re-encryption runbook |
 | Steam API key | Never | Never | Write-only, masked, settings permission | Never, only used in outbound Steam requests | Never, omitted | Never | Environment secret or encrypted setting | Never | Never | Deployment lifetime; rotate in Steam and settings |
@@ -82,7 +83,7 @@ Coolify database backups and upload volume backups hold the full data set, inclu
 
 ### Email
 
-Outgoing mail covers lost-password links, staff notifications for submissions and protests, admin replies, test mail, and lockout notices. User-facing mail contains only the one-time link or reply content. Staff notifications carry target context and no IP, hash, token, or secret. Mail failures log the event type and status code without recipient addresses or message bodies.
+Outgoing mail covers lost-password links, staff notifications for submissions and protests, admin replies, test mail, and lockout notices. User-facing mail contains only the one-time link or reply content. Staff notifications carry target context and no IP, hash, token, or secret. Mail failures log the event type and status code without recipient addresses or message bodies. Submission and protest notifications are persisted in the `mail_outbox` job table with a claim/lease worker so pending work survives restarts; transaction callers insert the row on their transaction handle so it is invisible to the polling worker until commit. Once a row is delivered or dead-lettered its recipient, subject, and body are redacted in place, and an admin-triggered cleanup removes terminal rows older than the retention window (default 30 days). Never log outbox recipient or body fields.
 
 ### Uploads
 

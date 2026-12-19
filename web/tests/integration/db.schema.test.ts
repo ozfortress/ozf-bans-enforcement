@@ -23,6 +23,7 @@ const EXPECTED_TABLES = [
 	'duration_presets',
 	'legacy_archive',
 	'legacy_settings_archive',
+	'mail_outbox',
 	'migration_runs',
 	'password_reset_tokens',
 	'player_notes',
@@ -126,7 +127,7 @@ describe.skipIf(!servicesEnabled)('clean schema constraints (MariaDB 11)', () =>
 		return result.insertId;
 	}
 
-	it('creates all 21 clean tables and no sb_/server/mod/RCON tables', async () => {
+	it('creates all 22 clean tables and no sb_/server/mod/RCON tables', async () => {
 		const [rows] = await connection.query<mysql.RowDataPacket[]>(
 			`SELECT table_name AS name FROM information_schema.tables WHERE table_schema = DATABASE()`
 		);
@@ -149,6 +150,37 @@ describe.skipIf(!servicesEnabled)('clean schema constraints (MariaDB 11)', () =>
 			`SELECT created_at AS created FROM bans WHERE legacy_id IS NULL ORDER BY id DESC LIMIT 1`
 		);
 		expect(stored[0].created).toBe('2026-12-19 00:00:00.123');
+	});
+
+	it('enforces mail_outbox status, kind, and attempt constraints', async () => {
+		const insertOutbox = (overrides: Record<string, unknown> = {}) => {
+			const row: Record<string, unknown> = {
+				kind: 'submission_notification',
+				recipient: 'synthetic-outbox@example.test',
+				subject: 'Synthetic outbox subject',
+				body: 'Synthetic outbox body',
+				status: 'pending',
+				attempts: 0,
+				max_attempts: 3,
+				next_attempt_at: NOW,
+				created_at: NOW,
+				updated_at: NOW,
+				...overrides
+			};
+			const columns = Object.keys(row);
+			return connection.query(
+				`INSERT INTO mail_outbox (${columns.map((c) => `\`${c}\``).join(', ')})
+				 VALUES (${columns.map(() => '?').join(', ')})`,
+				columns.map((c) => row[c])
+			);
+		};
+		await insertOutbox();
+		await expectRejected(insertOutbox({ status: 'bogus' }), ['ER_CHECK_CONSTRAINT_VIOLATED']);
+		await expectRejected(insertOutbox({ kind: 'bogus' }), ['ER_CHECK_CONSTRAINT_VIOLATED']);
+		await expectRejected(insertOutbox({ attempts: 4, max_attempts: 3 }), [
+			'ER_CHECK_CONSTRAINT_VIOLATED'
+		]);
+		await expectRejected(insertOutbox({ max_attempts: 0 }), ['ER_CHECK_CONSTRAINT_VIOLATED']);
 	});
 
 	it('seeds default settings, eight reasons, and seven duration presets', async () => {

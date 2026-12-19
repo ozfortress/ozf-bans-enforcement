@@ -83,10 +83,17 @@ audit row.
 - `notifySubmissionCreated()` notifies active admins who are owners, hold
   `submission.manage`, or hold `notify.submissions`. `notifyProtestCreated()`
   notifies admins holding both `protest.manage` and `notify.protests`, and
-  respects `protest.emailonlyinvolved`. Call these after the creating
-  transaction commits; they enqueue one message per recipient on the
-  in-process retry queue (clock-driven exponential backoff, dead-letter audit
-  after max attempts) and never throw into the caller.
+  respects `protest.emailonlyinvolved` strictly (an unknown, inactive, invalid,
+  or unqualified involved admin receives nothing; no broadcast fallback).
+  Call these after the creating transaction commits, or inside the transaction
+  with `{ transaction: tx }` so the outbox row stays uncommitted until commit.
+- Notifications are stored durably in `mail_outbox` (Drizzle migration 0002).
+  The default scheduler is a polling worker: it claims due rows with a lease
+  (`FOR UPDATE SKIP LOCKED`), delivers outside the claim transaction, retries
+  with clock-driven exponential backoff, dead-letters after max attempts, and
+  recovers pending or lease-expired rows after a restart. Terminal rows clear
+  recipient/subject/body immediately; `cleanupOutbox(retentionDays)` purges
+  redacted terminal rows after the retention window (default 30 days).
 - Logs are structured and redacted: event, mail kind, attempt counts, and
   allowlisted SMTP error tokens only. Recipients, tokens, bodies, credentials,
   and raw SMTP responses are never logged.

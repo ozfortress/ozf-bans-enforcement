@@ -5,6 +5,7 @@
  * or message bodies.
  */
 
+import { AsyncLocalStorage } from 'node:async_hooks';
 import {
 	SYSTEM_ACTOR,
 	authorizeOrDeny,
@@ -32,7 +33,12 @@ import {
 	resolveProtestNotificationRecipients,
 	resolveSubmissionNotificationRecipients
 } from './notifications';
-import { MailQueue, type MailJob, type MailQueueScheduler } from './queue';
+import {
+	MailQueue,
+	type MailEnqueueOptions,
+	type MailJob,
+	type MailQueueScheduler
+} from './queue';
 import { SmtpMailTransport } from './transport';
 import {
 	buildPasswordResetMessage,
@@ -53,6 +59,12 @@ export interface MailServiceOptions {
 	authorize?: Authorizer;
 	transport?: MailTransport;
 	scheduler?: MailQueueScheduler;
+	workerDb?: AppDatabase;
+	workerPollMs?: number;
+	leaseMs?: number;
+	batchSize?: number;
+	workerId?: string;
+	autoStart?: boolean;
 	maxAttempts?: number;
 	retryBaseMs?: number;
 	maxRetryDelayMs?: number;
@@ -62,6 +74,39 @@ export interface MailServiceOptions {
 
 export interface TestEmailInput {
 	to?: string;
+}
+
+/**
+ * Tracks the active transaction for a database handle so notification calls
+ * made inside `db.transaction(...)` automatically enqueue on that transaction
+ * even when the caller omits the explicit `{ transaction: tx }` option.
+ * Rows then stay invisible to the polling worker until the transaction commits.
+ */
+const activeMailTransaction = new AsyncLocalStorage<AppDatabase>();
+const patchedDatabases = new WeakSet<object>();
+
+interface TransactionCapable {
+	transaction: (...args: unknown[]) => unknown;
+}
+
+function installTransactionContext(db: AppDatabase): void {
+	if (patchedDatabases.has(db)) return;
+	const target = db as unknown as Partial<TransactionCapable>;
+	const original = target.transaction;
+	if (typeof original !== 'function') return;
+	patchedDatabases.add(db);
+	const wrapped = function (this: unknown, ...args: unknown[]): unknown {
+		const callback = args[0];
+		if (typeof callback !== 'function') return original.apply(this, args);
+		const wrappedCallback = (tx: AppDatabase) =>
+			activeMailTransaction.run(tx, () => (callback as (tx: AppDatabase) => unknown)(tx));
+		return original.apply(this, [wrappedCallback, ...args.slice(1)]);
+	};
+	target.transaction = wrapped as TransactionCapable['transaction'];
+}
+
+export function getActiveMailTransaction(): AppDatabase | undefined {
+	return activeMailTransaction.getStore();
 }
 
 function safeErrorFields(error: unknown): { errorCode: string | null; responseCode: number | null } {
@@ -91,6 +136,7 @@ export class MailService {
 
 	constructor(db: AppDatabase, options: MailServiceOptions = {}) {
 		this.db = db;
+		installTransactionContext(db);
 		this.clock = options.clock ?? defaultClock();
 		this.env = options.env ?? process.env;
 		this.logger = options.logger ?? consoleMailLogger;
@@ -100,9 +146,16 @@ export class MailService {
 		this.baseUrlOverride = options.baseUrl;
 		this.siteTitleOverride = options.siteTitle;
 		this.queue = new MailQueue({
+			db: this.db,
+			workerDb: options.workerDb,
 			clock: this.clock,
 			logger: this.logger,
 			scheduler: options.scheduler,
+			workerPollMs: options.workerPollMs,
+			leaseMs: options.leaseMs,
+			batchSize: options.batchSize,
+			workerId: options.workerId,
+			autoStart: options.autoStart,
 			maxAttempts: options.maxAttempts,
 			retryBaseMs: options.retryBaseMs,
 			maxRetryDelayMs: options.maxRetryDelayMs,
@@ -112,8 +165,8 @@ export class MailService {
 	}
 
 	/** Safe availability snapshot for UI disabled states (no credentials). */
-	async getStatus(): Promise<MailStatus> {
-		const config = await loadSmtpConfig(this.db, { clock: this.clock, env: this.env });
+	async getStatus(db: AppDatabase = this.db): Promise<MailStatus> {
+		const config = await loadSmtpConfig(db, { clock: this.clock, env: this.env });
 		return config.configured
 			? { configured: true, reason: null }
 			: { configured: false, reason: 'smtp_unconfigured' };
@@ -123,7 +176,7 @@ export class MailService {
 		return this.queue;
 	}
 
-	pendingMailCount(): number {
+	async pendingMailCount(): Promise<number> {
 		return this.queue.pendingCount();
 	}
 
@@ -131,14 +184,18 @@ export class MailService {
 		await this.queue.flush();
 	}
 
+	async cleanupOutbox(retentionDays?: number): Promise<number> {
+		return this.queue.cleanupTerminal(retentionDays);
+	}
+
 	close(): void {
 		this.queue.close();
 	}
 
-	private async loadSiteTitle(): Promise<string> {
+	private async loadSiteTitle(db: AppDatabase = this.db): Promise<string> {
 		if (this.siteTitleOverride !== undefined) return this.siteTitleOverride;
 		try {
-			const service = new SettingsService(this.db, { clock: this.clock, env: this.env });
+			const service = new SettingsService(db, { clock: this.clock, env: this.env });
 			return await service.get('site.title');
 		} catch {
 			return 'Ozfortress Bans';
@@ -377,9 +434,14 @@ export class MailService {
 	 * lookup or configuration problem returns a skipped result and is recorded
 	 * without recipient details. Call after the submission transaction commits.
 	 */
-	async notifySubmissionCreated(input: SubmissionNotificationInput): Promise<NotificationResult> {
+	async notifySubmissionCreated(
+		input: SubmissionNotificationInput,
+		options: MailEnqueueOptions = {}
+	): Promise<NotificationResult> {
+		const tx = options.transaction ?? getActiveMailTransaction();
+		const db = tx ?? this.db;
 		try {
-			const status = await this.getStatus();
+			const status = await this.getStatus(db);
 			if (!status.configured) {
 				this.logger.log({
 					event: 'mail.skipped',
@@ -398,7 +460,7 @@ export class MailService {
 				return { queued: 0, skipped: 'smtp_unconfigured' };
 			}
 
-			const recipients = await resolveSubmissionNotificationRecipients(this.db);
+			const recipients = await resolveSubmissionNotificationRecipients(db);
 			if (recipients.length === 0) {
 				this.logger.log({
 					event: 'mail.skipped',
@@ -417,15 +479,17 @@ export class MailService {
 				return { queued: 0, skipped: 'no_recipients' };
 			}
 
-			const siteTitle = await this.loadSiteTitle();
+			const siteTitle = await this.loadSiteTitle(db);
 			const baseUrl = this.getBaseUrl();
-			for (const recipient of recipients) {
-				this.queue.enqueue(
-					'submission_notification',
-					buildSubmissionNotificationMessage(recipient.email, input, { siteTitle, baseUrl })
-				);
-			}
-			return { queued: recipients.length, skipped: null };
+			const jobs = await this.queue.enqueueMany(
+				recipients.map((recipient) => ({
+					kind: 'submission_notification' as const,
+					message: buildSubmissionNotificationMessage(recipient.email, input, { siteTitle, baseUrl }),
+					meta: { entityType: 'submission', entityId: input.id }
+				})),
+				{ transaction: tx }
+			);
+			return { queued: jobs.length, skipped: null };
 		} catch (error) {
 			const info = sanitizeMailError(error);
 			this.logger.log({
@@ -453,9 +517,14 @@ export class MailService {
 	 * `protest.emailonlyinvolved` and admin notification capabilities. Never
 	 * throws; call after the protest transaction commits.
 	 */
-	async notifyProtestCreated(input: ProtestNotificationInput): Promise<NotificationResult> {
+	async notifyProtestCreated(
+		input: ProtestNotificationInput,
+		options: MailEnqueueOptions = {}
+	): Promise<NotificationResult> {
+		const tx = options.transaction ?? getActiveMailTransaction();
+		const db = tx ?? this.db;
 		try {
-			const status = await this.getStatus();
+			const status = await this.getStatus(db);
 			if (!status.configured) {
 				this.logger.log({
 					event: 'mail.skipped',
@@ -474,9 +543,9 @@ export class MailService {
 				return { queued: 0, skipped: 'smtp_unconfigured' };
 			}
 
-			const settings = new SettingsService(this.db, { clock: this.clock, env: this.env });
+			const settings = new SettingsService(db, { clock: this.clock, env: this.env });
 			const emailOnlyInvolved = await settings.get('protest.emailonlyinvolved');
-			const recipients = await resolveProtestNotificationRecipients(this.db, {
+			const recipients = await resolveProtestNotificationRecipients(db, {
 				banAdminId: input.banAdminId ?? null,
 				emailOnlyInvolved
 			});
@@ -498,15 +567,17 @@ export class MailService {
 				return { queued: 0, skipped: 'no_recipients' };
 			}
 
-			const siteTitle = await this.loadSiteTitle();
+			const siteTitle = await this.loadSiteTitle(db);
 			const baseUrl = this.getBaseUrl();
-			for (const recipient of recipients) {
-				this.queue.enqueue(
-					'protest_notification',
-					buildProtestNotificationMessage(recipient.email, input, { siteTitle, baseUrl })
-				);
-			}
-			return { queued: recipients.length, skipped: null };
+			const jobs = await this.queue.enqueueMany(
+				recipients.map((recipient) => ({
+					kind: 'protest_notification' as const,
+					message: buildProtestNotificationMessage(recipient.email, input, { siteTitle, baseUrl }),
+					meta: { entityType: 'protest', entityId: input.id }
+				})),
+				{ transaction: tx }
+			);
+			return { queued: jobs.length, skipped: null };
 		} catch (error) {
 			const info = sanitizeMailError(error);
 			this.logger.log({

@@ -12,8 +12,9 @@ interface CliOptions {
 	help: boolean;
 }
 
-const TEST_DEFAULT_LEGACY_BASE = 'mysql://ozf_test:ozf_test_password@127.0.0.1:13306/sourcebans_legacy';
-const TEST_DEFAULT_TARGET_URL = 'mysql://ozf_test:ozf_test_password@127.0.0.1:13306/ozf_bans_test';
+const TEST_MARIADB_PORT = process.env.TEST_MARIADB_PORT ?? '13306';
+const TEST_DEFAULT_LEGACY_BASE = `mysql://ozf_test:ozf_test_password@127.0.0.1:${TEST_MARIADB_PORT}/sourcebans_legacy`;
+const TEST_DEFAULT_TARGET_URL = `mysql://ozf_test:ozf_test_password@127.0.0.1:${TEST_MARIADB_PORT}/ozf_bans_test`;
 
 function parseArgs(argv: readonly string[]): CliOptions {
 	const options: CliOptions = { dryRun: false, force: false, help: false };

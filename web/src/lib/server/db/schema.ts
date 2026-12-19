@@ -504,6 +504,51 @@ export const discordDeliveries = mysqlTable(
 	]
 );
 
+export const mailOutbox = mysqlTable(
+	'mail_outbox',
+	{
+		id: int('id', { unsigned: true }).autoincrement().primaryKey(),
+		kind: varchar('kind', { length: 32 }).notNull(),
+		dedupeKey: varchar('dedupe_key', { length: 128 }),
+		entityType: varchar('entity_type', { length: 32 }),
+		entityId: int('entity_id', { unsigned: true }),
+		recipient: varchar('recipient', { length: 255 }).notNull(),
+		subject: varchar('subject', { length: 255 }).notNull(),
+		body: text('body').notNull(),
+		html: text('html'),
+		status: varchar('status', { length: 16 }).notNull().default('pending'),
+		attempts: int('attempts', { unsigned: true }).notNull().default(0),
+		maxAttempts: int('max_attempts', { unsigned: true }).notNull().default(3),
+		nextAttemptAt: datetime('next_attempt_at', { fsp: 3 }).notNull(),
+		lastAttemptAt: datetime('last_attempt_at', { fsp: 3 }),
+		deliveredAt: datetime('delivered_at', { fsp: 3 }),
+		deadAt: datetime('dead_at', { fsp: 3 }),
+		lockedBy: varchar('locked_by', { length: 64 }),
+		lockedUntil: datetime('locked_until', { fsp: 3 }),
+		lastErrorCode: varchar('last_error_code', { length: 64 }),
+		lastResponseCode: int('last_response_code'),
+		redactedAt: datetime('redacted_at', { fsp: 3 }),
+		createdAt: createdAt(),
+		updatedAt: updatedAt()
+	},
+	(t) => [
+		uniqueIndex('uq_mail_outbox_dedupe').on(t.dedupeKey),
+		index('idx_mail_outbox_due').on(t.status, t.nextAttemptAt, t.lockedUntil),
+		index('idx_mail_outbox_entity').on(t.entityType, t.entityId),
+		index('idx_mail_outbox_created_at').on(t.createdAt),
+		check(
+			'chk_mail_outbox_status',
+			sql`status IN ('pending', 'delivered', 'dead')`
+		),
+		check(
+			'chk_mail_outbox_kind',
+			sql`kind IN ('password_reset', 'test', 'submission_notification', 'protest_notification')`
+		),
+		check('chk_mail_outbox_max_attempts', sql`max_attempts > 0`),
+		check('chk_mail_outbox_attempts', sql`attempts <= max_attempts`)
+	]
+);
+
 export const settings = mysqlTable(
 	'settings',
 	{
@@ -613,5 +658,6 @@ export type Protest = typeof protests.$inferSelect;
 export type Demo = typeof demos.$inferSelect;
 export type DiscordWebhook = typeof discordWebhooks.$inferSelect;
 export type DiscordDelivery = typeof discordDeliveries.$inferSelect;
+export type MailOutboxEntry = typeof mailOutbox.$inferSelect;
 export type AuditLogEntry = typeof auditLog.$inferSelect;
 export type MigrationRun = typeof migrationRuns.$inferSelect;

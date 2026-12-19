@@ -627,7 +627,8 @@ describe.skipIf(!servicesEnabled)('legacy Sourcebans++ importer', () => {
 				'legacy_archive',
 				'legacy_settings_archive',
 				'discord_webhooks',
-				'discord_deliveries'
+				'discord_deliveries',
+				'mail_outbox'
 			]) {
 				expect(await count(rollbackTarget, table), table).toBe(0);
 			}

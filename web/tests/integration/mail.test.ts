@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { asc, eq, like } from 'drizzle-orm';
+import { asc, eq, inArray, like } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/mysql2';
 import { migrate } from 'drizzle-orm/mysql2/migrator';
 import mysql from 'mysql2/promise';
@@ -14,6 +14,7 @@ import {
 	adminGroups,
 	admins,
 	auditLog,
+	mailOutbox,
 	passwordResetTokens,
 	sessions,
 	settings
@@ -69,6 +70,22 @@ async function expectConfigError(
 
 function failingError(fields: Record<string, unknown>, message: string): Error {
 	return Object.assign(new Error(message), fields);
+}
+
+/** Bounded polling helper for real worker timing; never a fixed sleep. */
+async function waitUntil(
+	predicate: () => boolean | Promise<boolean>,
+	timeoutMs = 3_000,
+	label = 'condition'
+): Promise<void> {
+	const deadline = Date.now() + timeoutMs;
+	for (;;) {
+		if (await predicate()) return;
+		if (Date.now() >= deadline) {
+			throw new Error(`Timed out waiting for ${label} within ${timeoutMs}ms`);
+		}
+		await new Promise((resolve) => setTimeout(resolve, 10));
+	}
 }
 
 class ScriptedTransport implements MailTransport {
@@ -129,6 +146,7 @@ describe.skipIf(!servicesEnabled)('SMTP mail, lost-password, notifications, and 
 
 	beforeEach(async () => {
 		clock.set('2026-12-19T00:00:00.000Z');
+		await db.delete(mailOutbox);
 		await db.delete(passwordResetTokens);
 		await db.delete(sessions);
 		await db.delete(adminGroupMembers);
@@ -211,6 +229,7 @@ describe.skipIf(!servicesEnabled)('SMTP mail, lost-password, notifications, and 
 			clock,
 			env: { PUBLIC_BASE_URL: BASE_URL },
 			logger,
+			scheduler: new ManualMailScheduler(),
 			baseUrl: BASE_URL
 		});
 		const auth = makeAuth(mail);
@@ -325,6 +344,7 @@ describe.skipIf(!servicesEnabled)('SMTP mail, lost-password, notifications, and 
 			clock,
 			env: { PUBLIC_BASE_URL: BASE_URL },
 			logger,
+			scheduler: new ManualMailScheduler(),
 			baseUrl: BASE_URL
 		});
 		const authorized = {
@@ -491,6 +511,12 @@ describe.skipIf(!servicesEnabled)('SMTP mail, lost-password, notifications, and 
 			email: uniqueEmail('notify-protest-banadmin'),
 			capabilities: []
 		});
+		const inactiveInvolvedId = await insertAdmin({
+			username: 'synthetic_mail_protest_inactive',
+			email: uniqueEmail('notify-protest-inactive'),
+			capabilities: ['protest.manage', 'notify.protests'],
+			isActive: false
+		});
 
 		const config = await loadSmtpConfig(db, { clock, env: {} });
 		const transport = new CountingSmtpTransport(new SmtpMailTransport(config));
@@ -505,25 +531,29 @@ describe.skipIf(!servicesEnabled)('SMTP mail, lost-password, notifications, and 
 			baseUrl: BASE_URL
 		});
 
-		// Calling inside a DB transaction must not perform SMTP I/O synchronously.
+		// Calling inside a DB transaction with the transaction handle must keep the
+		// outbox rows uncommitted and must not perform SMTP I/O synchronously.
 		let queuedResult!: NotificationResult;
-		await db.transaction(async () => {
-			queuedResult = await mail.notifySubmissionCreated({
-				id: 101,
-				playerName: 'Synthetic Player',
-				steamId: 'STEAM_0:0:900000101',
-				reason: 'Synthetic reason',
-				source: 'Synthetic server'
-			});
+		await db.transaction(async (tx) => {
+			queuedResult = await mail.notifySubmissionCreated(
+				{
+					id: 101,
+					playerName: 'Synthetic Player',
+					steamId: 'STEAM_0:0:900000101',
+					reason: 'Synthetic reason',
+					source: 'Synthetic server'
+				},
+				{ transaction: tx }
+			);
 			expect(queuedResult).toEqual({ queued: 3, skipped: null });
 			expect(transport.calls).toHaveLength(0);
 		});
 		expect(transport.calls).toHaveLength(0);
-		expect(mail.pendingMailCount()).toBe(3);
+		expect(await mail.pendingMailCount()).toBe(3);
 
 		const submissionRun = await mail.getQueue().processDue();
 		expect(submissionRun).toEqual({ processed: 3, sent: 3, retried: 0, dead: 0 });
-		expect(mail.pendingMailCount()).toBe(0);
+		expect(await mail.pendingMailCount()).toBe(0);
 		expect(transport.calls.map((call) => call.to).sort()).toEqual(
 			[groupMemberEmail, notifySubEmail, subOnlyEmail].sort()
 		);
@@ -590,6 +620,40 @@ describe.skipIf(!servicesEnabled)('SMTP mail, lost-password, notifications, and 
 					(row.metadata as Record<string, unknown> | null)?.reason === 'no_recipients'
 			)
 		).toBe(true);
+
+		// Strict emailonlyinvolved: unknown, inactive, or unqualified involved
+		// admin must never fall back to broadcasting to qualified admins.
+		const callsBeforeStrict = transport.calls.length;
+		const protestUnknown = await mail.notifyProtestCreated({
+			id: 205,
+			banId: 16,
+			banAdminId: 99_999_999,
+			playerName: 'Synthetic Player',
+			steamId: 'STEAM_0:0:900000205',
+			reason: 'Synthetic unknown involved appeal'
+		});
+		expect(protestUnknown).toEqual({ queued: 0, skipped: 'no_recipients' });
+		const protestInactive = await mail.notifyProtestCreated({
+			id: 206,
+			banId: 17,
+			banAdminId: inactiveInvolvedId,
+			playerName: 'Synthetic Player',
+			steamId: 'STEAM_0:0:900000206',
+			reason: 'Synthetic inactive involved appeal'
+		});
+		expect(protestInactive).toEqual({ queued: 0, skipped: 'no_recipients' });
+		const protestUnqualified = await mail.notifyProtestCreated({
+			id: 207,
+			banId: 18,
+			banAdminId: nonNotifyAdminId,
+			playerName: 'Synthetic Player',
+			steamId: 'STEAM_0:0:900000207',
+			reason: 'Synthetic unqualified involved appeal'
+		});
+		expect(protestUnqualified).toEqual({ queued: 0, skipped: 'no_recipients' });
+		expect(transport.calls).toHaveLength(callsBeforeStrict);
+		expect(await mail.pendingMailCount()).toBe(0);
+		expect(await messagesTo(protestFullEmail)).toHaveLength(1);
 
 		// Disabling SMTP skips notifications with an audit record and no SMTP calls.
 		await setSetting('smtp.host', '');
@@ -695,6 +759,7 @@ describe.skipIf(!servicesEnabled)('SMTP mail, lost-password, notifications, and 
 			clock,
 			env: { PUBLIC_BASE_URL: BASE_URL },
 			logger: resetLogger,
+			scheduler: new ManualMailScheduler(),
 			transport: resetTransport,
 			baseUrl: BASE_URL
 		});
@@ -740,6 +805,7 @@ describe.skipIf(!servicesEnabled)('SMTP mail, lost-password, notifications, and 
 			clock,
 			env: { PUBLIC_BASE_URL: BASE_URL },
 			logger: testLogger,
+			scheduler: new ManualMailScheduler(),
 			transport: testTransport,
 			baseUrl: BASE_URL
 		});
@@ -796,7 +862,14 @@ describe.skipIf(!servicesEnabled)('SMTP mail, lost-password, notifications, and 
 		const firstAttempt = await retryMail.getQueue().processDue();
 		expect(firstAttempt).toEqual({ processed: 1, sent: 0, retried: 1, dead: 0 });
 		expect(firstAttempt.dead).toBe(0);
-		expect(retryMail.pendingMailCount()).toBe(1);
+		expect(await retryMail.pendingMailCount()).toBe(1);
+		const [retryRow] = await db.select().from(mailOutbox).limit(1);
+		expect(retryRow.status).toBe('pending');
+		expect(retryRow.attempts).toBe(1);
+		expect(retryRow.lockedBy).toBeNull();
+		expect(retryRow.nextAttemptAt.getTime()).toBe(clock.now().getTime() + 60_000);
+		expect(retryRow.recipient).toBe(notifyEmail);
+		expect(retryRow.body).toContain('Synthetic reason');
 		expect(retryLogger.events.at(-1)).toMatchObject({
 			event: 'mail.failed',
 			kind: 'submission_notification',
@@ -812,7 +885,16 @@ describe.skipIf(!servicesEnabled)('SMTP mail, lost-password, notifications, and 
 		clock.advanceSeconds(60);
 		const secondAttempt = await retryMail.getQueue().processDue();
 		expect(secondAttempt.dead).toBeGreaterThanOrEqual(1);
-		expect(retryMail.pendingMailCount()).toBe(0);
+		expect(await retryMail.pendingMailCount()).toBe(0);
+		const [deadRow] = await db.select().from(mailOutbox).limit(1);
+		expect(deadRow.status).toBe('dead');
+		expect(deadRow.attempts).toBe(2);
+		expect(deadRow.recipient).toBe('');
+		expect(deadRow.subject).toBe('');
+		expect(deadRow.body).toBe('');
+		expect(deadRow.redactedAt).toBeTruthy();
+		expect(deadRow.lastErrorCode).toBe('EENETUNREACH');
+		expect(deadRow.lastResponseCode).toBeNull();
 		expect(retryLogger.events.at(-1)).toMatchObject({
 			event: 'mail.failed',
 			kind: 'submission_notification',
@@ -878,6 +960,16 @@ describe.skipIf(!servicesEnabled)('SMTP mail, lost-password, notifications, and 
 			kind: 'submission_notification',
 			attempt: 2
 		});
+		const [recoveredRow] = await db
+			.select()
+			.from(mailOutbox)
+			.where(eq(mailOutbox.entityId, 302));
+		expect(recoveredRow.status).toBe('delivered');
+		expect(recoveredRow.attempts).toBe(2);
+		expect(recoveredRow.deliveredAt).toBeTruthy();
+		expect(recoveredRow.recipient).toBe('');
+		expect(recoveredRow.body).toBe('');
+		expect(recoveredRow.redactedAt).toBeTruthy();
 		recoverMail.close();
 
 		// 5. Real nodemailer transport against an unreachable port fails cleanly.
@@ -888,6 +980,7 @@ describe.skipIf(!servicesEnabled)('SMTP mail, lost-password, notifications, and 
 			clock,
 			env: { PUBLIC_BASE_URL: BASE_URL },
 			logger: networkLogger,
+			scheduler: new ManualMailScheduler(),
 			baseUrl: BASE_URL
 		});
 		const networkRecipient = uniqueEmail('fail-network');
@@ -910,5 +1003,204 @@ describe.skipIf(!servicesEnabled)('SMTP mail, lost-password, notifications, and 
 		expect(networkAudit).not.toContain(networkRecipient);
 		expect(networkAudit).not.toContain(SYNTHETIC_SMTP_PASSWORD);
 		networkMail.close();
+	});
+
+	it('persists outbox jobs across service instances, recovers expired leases, and purges redacted terminal rows after retention', async () => {
+		await configureSmtp();
+		const notifyEmail = uniqueEmail('restart-notify');
+		await insertAdmin({
+			username: 'synthetic_mail_restart_notify',
+			email: notifyEmail,
+			capabilities: ['notify.submissions']
+		});
+
+		// Instance A queues two notifications, then is discarded without processing.
+		const transportA = new ScriptedTransport([]);
+		const mailA = new MailService(db, {
+			clock,
+			env: { PUBLIC_BASE_URL: BASE_URL },
+			logger: new MemoryMailLogger(),
+			scheduler: new ManualMailScheduler(),
+			transport: transportA,
+			baseUrl: BASE_URL
+		});
+		const firstQueued = await mailA.notifySubmissionCreated({
+			id: 401,
+			playerName: 'Synthetic Player',
+			steamId: 'STEAM_0:0:900000401',
+			reason: 'Synthetic restart reason one'
+		});
+		const secondQueued = await mailA.notifySubmissionCreated({
+			id: 402,
+			playerName: 'Synthetic Player',
+			steamId: 'STEAM_0:0:900000402',
+			reason: 'Synthetic restart reason two'
+		});
+		expect(firstQueued).toEqual({ queued: 1, skipped: null });
+		expect(secondQueued).toEqual({ queued: 1, skipped: null });
+		expect(await mailA.pendingMailCount()).toBe(2);
+		expect(transportA.calls).toHaveLength(0);
+		mailA.close();
+
+		// Simulate a crashed worker holding one lease; the other row is free.
+		await db
+			.update(mailOutbox)
+			.set({
+				lockedBy: 'crashed-worker',
+				lockedUntil: new Date(clock.now().getTime() + 30_000)
+			})
+			.where(eq(mailOutbox.entityId, 401));
+
+		// Instance B against the same DB recovers both rows.
+		const transportB = new ScriptedTransport([]);
+		const mailB = new MailService(db, {
+			clock,
+			env: { PUBLIC_BASE_URL: BASE_URL },
+			logger: new MemoryMailLogger(),
+			scheduler: new ManualMailScheduler(),
+			transport: transportB,
+			baseUrl: BASE_URL
+		});
+		expect(await mailB.pendingMailCount()).toBe(2);
+
+		const firstRun = await mailB.getQueue().processDue();
+		expect(firstRun).toEqual({ processed: 1, sent: 1, retried: 0, dead: 0 });
+		expect(await mailB.pendingMailCount()).toBe(1);
+		expect(transportB.calls.map((call) => call.to)).toEqual([notifyEmail]);
+
+		clock.advanceSeconds(31);
+		const secondRun = await mailB.getQueue().processDue();
+		expect(secondRun).toEqual({ processed: 1, sent: 1, retried: 0, dead: 0 });
+		expect(await mailB.pendingMailCount()).toBe(0);
+		expect(transportB.calls).toHaveLength(2);
+		expect(transportB.calls.every((call) => call.to === notifyEmail)).toBe(true);
+
+		const delivered = await db.select().from(mailOutbox).orderBy(mailOutbox.id);
+		expect(delivered).toHaveLength(2);
+		for (const row of delivered) {
+			expect(row.status).toBe('delivered');
+			expect(row.attempts).toBe(1);
+			expect(row.recipient).toBe('');
+			expect(row.subject).toBe('');
+			expect(row.body).toBe('');
+			expect(row.redactedAt).toBeTruthy();
+			expect(row.lockedBy).toBeNull();
+		}
+
+		// Terminal rows are purged after the retention window; new pending work survives.
+		clock.advanceDays(31);
+		const newPending = await mailB.notifySubmissionCreated({
+			id: 403,
+			playerName: 'Synthetic Player',
+			steamId: 'STEAM_0:0:900000403',
+			reason: 'Synthetic retention reason'
+		});
+		expect(newPending).toEqual({ queued: 1, skipped: null });
+		expect(await mailB.pendingMailCount()).toBe(1);
+		const purged = await mailB.cleanupOutbox(30);
+		expect(purged).toBe(2);
+		const remaining = await db.select().from(mailOutbox);
+		expect(remaining).toHaveLength(1);
+		expect(remaining[0].status).toBe('pending');
+		expect(remaining[0].entityId).toBe(403);
+		mailB.close();
+	});
+
+	it('default polling worker sends nothing during an open transaction and delivers after commit', async () => {
+		await configureSmtp();
+		const notifyEmail = uniqueEmail('default-worker');
+		await insertAdmin({
+			username: 'synthetic_mail_default_worker',
+			email: notifyEmail,
+			capabilities: ['notify.submissions']
+		});
+		const workerConnection = await mysql.createConnection({
+			host: '127.0.0.1',
+			port: TEST_SERVICE_PORTS.mariadb,
+			user: 'ozf_test',
+			password: 'ozf_test_password',
+			database: 'ozf_bans_test',
+			timezone: 'Z'
+		});
+		await workerConnection.query("SET time_zone = '+00:00'");
+		const workerDb = drizzle({ client: workerConnection });
+		const transport = new ScriptedTransport([]);
+		const mail = new MailService(db, {
+			clock,
+			env: { PUBLIC_BASE_URL: BASE_URL },
+			logger: new MemoryMailLogger(),
+			workerDb,
+			transport,
+			workerPollMs: 40,
+			leaseMs: 5_000,
+			baseUrl: BASE_URL
+		});
+		try {
+			await db.transaction(async (tx) => {
+				const queuedExplicit = await mail.notifySubmissionCreated(
+					{
+						id: 501,
+						playerName: 'Synthetic Player',
+						steamId: 'STEAM_0:0:900000501',
+						reason: 'Synthetic default worker reason'
+					},
+					{ transaction: tx }
+				);
+				// Even without the explicit option, the active transaction is detected
+				// and used so the row cannot be seen by another connection yet.
+				const queuedImplicit = await mail.notifySubmissionCreated({
+					id: 502,
+					playerName: 'Synthetic Player',
+					steamId: 'STEAM_0:0:900000502',
+					reason: 'Synthetic implicit transaction reason'
+				});
+				expect(queuedExplicit).toEqual({ queued: 1, skipped: null });
+				expect(queuedImplicit).toEqual({ queued: 1, skipped: null });
+				const inside = await tx
+					.select()
+					.from(mailOutbox)
+					.where(inArray(mailOutbox.entityId, [501, 502]));
+				expect(inside).toHaveLength(2);
+
+				const pollsBefore = mail.getQueue().getStats().polls;
+				await waitUntil(
+					() => mail.getQueue().getStats().polls >= pollsBefore + 3,
+					3_000,
+					'default worker polls while transaction is open'
+				);
+				expect(transport.calls).toHaveLength(0);
+				const outside = await workerDb
+					.select()
+					.from(mailOutbox)
+					.where(inArray(mailOutbox.entityId, [501, 502]));
+				expect(outside).toHaveLength(0);
+			});
+
+			await waitUntil(
+				() => transport.calls.length === 2,
+				3_000,
+				'default worker delivery after commit'
+			);
+			expect(transport.calls.every((call) => call.to === notifyEmail)).toBe(true);
+			await waitUntil(
+				async () => (await mail.pendingMailCount()) === 0,
+				3_000,
+				'outbox delivered status after commit'
+			);
+			const rows = await workerDb
+				.select()
+				.from(mailOutbox)
+				.where(inArray(mailOutbox.entityId, [501, 502]));
+			expect(rows).toHaveLength(2);
+			for (const row of rows) {
+				expect(row.status).toBe('delivered');
+				expect(row.recipient).toBe('');
+				expect(row.body).toBe('');
+				expect(row.redactedAt).toBeTruthy();
+			}
+		} finally {
+			mail.close();
+			await workerConnection.end();
+		}
 	});
 });

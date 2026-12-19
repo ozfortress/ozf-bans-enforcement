@@ -15,6 +15,13 @@
       "when": 1797678120048,
       "tag": "0001_admins_steam_id",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1797683738988,
+      "tag": "0002_lethal_hemingway",
+      "breakpoints": true
     }
   ]
 }
