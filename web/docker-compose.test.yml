@@ -1,0 +1,77 @@
+name: ozf-bans-test
+
+# Dev/test services for the ozf-bans suite.
+# Host ports are deliberately high and loopback-only so they never clash with
+# a production/local MariaDB (3306) or Redis (6379) instance.
+#
+# Quick start (from the repository root):
+#   docker compose -f web/docker-compose.test.yml up -d --wait
+#   pnpm --dir web test:fixture:load
+#   pnpm --dir web test:unit
+#   docker compose -f web/docker-compose.test.yml down -v --remove-orphans
+
+services:
+  mariadb:
+    image: mariadb:11
+    environment:
+      MARIADB_ROOT_PASSWORD: test-root-password
+      MARIADB_DATABASE: sourcebans_legacy
+      MARIADB_USER: ozf_test
+      MARIADB_PASSWORD: ozf_test_password
+    ports:
+      - "127.0.0.1:13306:3306"
+    volumes:
+      - ./tests/docker/mariadb-init.sh:/docker-entrypoint-initdb.d/10-init.sh:ro
+      - mariadb-test-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mariadb-admin ping -h 127.0.0.1 -uroot -p\"$$MARIADB_ROOT_PASSWORD\" --silent"]
+      interval: 2s
+      timeout: 5s
+      retries: 40
+      start_period: 10s
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:16379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  mailpit:
+    image: axllent/mailpit:latest
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+    ports:
+      - "127.0.0.1:18025:1025"
+      - "127.0.0.1:18026:8025"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8025/api/v1/info || exit 1"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  fake-discord:
+    image: node:24-alpine
+    working_dir: /app
+    command: ["node", "/app/tests/servers/fake-discord-server.ts"]
+    environment:
+      FAKE_WEBHOOK_HOST: 0.0.0.0
+      FAKE_WEBHOOK_PORT: "8080"
+    ports:
+      - "127.0.0.1:18080:8080"
+    volumes:
+      - ./tests:/app/tests:ro
+      - ./package.json:/app/package.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/__health || exit 1"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  mariadb-test-data:
