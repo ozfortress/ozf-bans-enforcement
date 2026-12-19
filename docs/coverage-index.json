@@ -287,6 +287,7 @@
     "SMTP host and user",
     "SMTP password",
     "Mail from address",
+    "Mail outbox recipient and body",
     "Discord webhook URL",
     "Webhook encryption key",
     "Steam API key",
