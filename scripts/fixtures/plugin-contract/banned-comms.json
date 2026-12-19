@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "checkedAt": "2026-12-19T00:00:00.000Z",
+  "query": {
+    "type": "steamid",
+    "value": "76561198860265728"
+  },
+  "banned": true,
+  "ban": {
+    "id": 42,
+    "playerName": "Synthetic Player",
+    "reason": "Permanent OZF Ban",
+    "createdAt": "2026-12-01T00:00:00.000Z",
+    "expiresAt": null,
+    "permanent": true
+  },
+  "commsBanned": true,
+  "comms": [
+    {
+      "id": 7,
+      "type": "mute",
+      "reason": "Synthetic comms reason",
+      "createdAt": "2026-12-10T00:00:00.000Z",
+      "expiresAt": "2027-01-10T00:00:00.000Z",
+      "permanent": false
+    }
+  ]
+}
