@@ -3,6 +3,10 @@
   "private": true,
   "scripts": {
     "check:docs": "node scripts/check-docs.mjs",
-    "verify:plugin-contract": "node scripts/verify-plugin-contract.mjs"
+    "test:ci-triggers": "node scripts/verify-plugin-ci-triggers.mjs",
+    "fetch:ripext": "node scripts/fetch-ripext.mjs",
+    "verify:plugin-contract": "node scripts/verify-plugin-contract.mjs",
+    "verify:plugin-compile": "node scripts/verify-plugin-compile.mjs",
+    "verify:plugin-package": "node scripts/verify-plugin-package.mjs"
   }
 }
