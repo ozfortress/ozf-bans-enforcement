@@ -29,7 +29,9 @@
 		"test:pii-scan": "node tests/scripts/scan-fixture-pii.mjs",
 		"db:generate": "drizzle-kit generate",
 		"db:migrate": "node scripts/migrate.ts",
-		"db:check": "drizzle-kit check"
+		"db:check": "drizzle-kit check",
+		"import:legacy": "node scripts/run-import-legacy.mjs",
+		"verify:legacy-import": "node scripts/run-import-legacy.mjs"
 	},
 	"dependencies": {
 		"drizzle-orm": "^0.45.4",
