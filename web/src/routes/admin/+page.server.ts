@@ -31,7 +31,9 @@ export const load: PageServerLoad = async ({ cookies, url }) => {
 			owner: hasCapability(session.profile, 'owner'),
 			settings: hasCapability(session.profile, 'settings.manage'),
 			bans: hasCapability(session.profile, 'ban.create'),
-			admins: hasCapability(session.profile, 'admin.view')
+			admins: hasCapability(session.profile, 'admin.view'),
+			groups: hasCapability(session.profile, 'group.view'),
+			audit: session.profile.isOwner === true
 		}
 	};
 };

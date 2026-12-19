@@ -23,10 +23,22 @@
 			<li data-testid="menu-bans">Bans and comms</li>
 		{/if}
 		{#if data.menu.admins}
-			<li data-testid="menu-admins">Admins</li>
+			<li data-testid="menu-admins">
+				<a href="/admin/admins" class="font-medium text-sky-700 underline">Admins</a>
+			</li>
+		{/if}
+		{#if data.menu.groups}
+			<li data-testid="menu-groups">
+				<a href="/admin/groups" class="font-medium text-sky-700 underline">Admin groups</a>
+			</li>
 		{/if}
 		{#if data.menu.settings}
 			<li data-testid="menu-settings">Settings</li>
+		{/if}
+		{#if data.menu.audit}
+			<li data-testid="menu-audit">
+				<a href="/admin/audit" class="font-medium text-sky-700 underline">Audit log</a>
+			</li>
 		{/if}
 		{#if data.menu.owner}
 			<li data-testid="menu-owner">
