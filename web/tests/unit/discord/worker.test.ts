@@ -1,0 +1,285 @@
+import { randomBytes } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { FakeClock } from '../../helpers/clock';
+import { ConfigError } from '../../../src/lib/server/errors';
+import {
+	buildDiscordEventPayload,
+	computeDiscordBackoffMs,
+	decryptWebhookUrl,
+	encryptWebhookUrl,
+	formatDiscordDuration,
+	isValidWebhookUrl,
+	maskWebhookUrl,
+	parseRetryAfterMs,
+	planDiscordAttempt,
+	sanitizeDiscordErrorCode,
+	type DiscordHttpOutcome
+} from '../../../src/lib/server/discord';
+
+const KEY = randomBytes(32).toString('base64');
+const ENV = { APP_ENCRYPTION_KEY: KEY };
+const WEBHOOK_URL = 'https://discord.com/api/webhooks/123456789/synthetic-secret-token-value';
+
+function failure(overrides: Partial<DiscordHttpOutcome> = {}): DiscordHttpOutcome {
+	return { ok: false, status: 500, errorCode: 'http_500', retryAfterMs: null, ...overrides };
+}
+
+describe('Discord worker scheduling (fake clock, no real waits)', () => {
+	it('computes bounded exponential backoff and advances only with the fake clock', () => {
+		const clock = new FakeClock('2026-12-19T00:00:00.000Z');
+		const base = 30_000;
+		const max = 120_000;
+		expect(computeDiscordBackoffMs(base, max, 1)).toBe(30_000);
+		expect(computeDiscordBackoffMs(base, max, 2)).toBe(60_000);
+		expect(computeDiscordBackoffMs(base, max, 3)).toBe(120_000);
+		expect(computeDiscordBackoffMs(base, max, 8)).toBe(120_000);
+
+		const delays: number[] = [];
+		let priorAttempts = 0;
+		for (let attempt = 1; attempt <= 4; attempt += 1) {
+			const decision = planDiscordAttempt({
+				outcome: failure({ status: 503, errorCode: 'http_503' }),
+				priorAttempts,
+				maxAttempts: 6,
+				retryBaseMs: base,
+				maxRetryDelayMs: max
+			});
+			expect(decision.kind).toBe('retry');
+			if (decision.kind === 'retry') {
+				delays.push(decision.delayMs);
+				const nextAttemptAt = new Date(clock.nowMs() + decision.delayMs);
+				expect(nextAttemptAt.getTime() - clock.nowMs()).toBe(decision.delayMs);
+				clock.set(nextAttemptAt);
+			}
+			priorAttempts += 1;
+		}
+		expect(delays).toEqual([30_000, 60_000, 120_000, 120_000]);
+		expect(clock.now().toISOString()).toBe('2026-12-19T00:05:30.000Z');
+	});
+
+	it('honors 429 Retry-After exactly and falls back safely when absent', () => {
+		const decision = planDiscordAttempt({
+			outcome: failure({ status: 429, errorCode: 'rate_limited', retryAfterMs: 3_500 }),
+			priorAttempts: 0,
+			maxAttempts: 5,
+			retryBaseMs: 30_000,
+			maxRetryDelayMs: 600_000
+		});
+		expect(decision).toEqual({
+			kind: 'retry',
+			attempts: 1,
+			delayMs: 3_500,
+			errorCode: 'rate_limited'
+		});
+
+		const fallback = planDiscordAttempt({
+			outcome: failure({ status: 429, errorCode: 'rate_limited', retryAfterMs: null }),
+			priorAttempts: 0,
+			maxAttempts: 5,
+			retryBaseMs: 30_000,
+			maxRetryDelayMs: 600_000
+		});
+		expect(fallback).toMatchObject({ kind: 'retry', delayMs: 1_000 });
+	});
+
+	it('dead-letters permanent 4xx immediately and transient failures at max attempts', () => {
+		const permanent = planDiscordAttempt({
+			outcome: failure({ status: 400, errorCode: 'http_400' }),
+			priorAttempts: 0,
+			maxAttempts: 5,
+			retryBaseMs: 30_000,
+			maxRetryDelayMs: 600_000
+		});
+		expect(permanent).toEqual({
+			kind: 'dead_letter',
+			attempts: 1,
+			errorCode: 'http_400'
+		});
+
+		const exhausted = planDiscordAttempt({
+			outcome: failure({ status: 500, errorCode: 'http_500' }),
+			priorAttempts: 4,
+			maxAttempts: 5,
+			retryBaseMs: 30_000,
+			maxRetryDelayMs: 600_000
+		});
+		expect(exhausted).toEqual({
+			kind: 'dead_letter',
+			attempts: 5,
+			errorCode: 'http_500'
+		});
+
+		const timeout = planDiscordAttempt({
+			outcome: { ok: false, status: null, errorCode: 'timeout', retryAfterMs: null },
+			priorAttempts: 0,
+			maxAttempts: 5,
+			retryBaseMs: 30_000,
+			maxRetryDelayMs: 600_000
+		});
+		expect(timeout).toEqual({
+			kind: 'retry',
+			attempts: 1,
+			delayMs: 30_000,
+			errorCode: 'timeout'
+		});
+
+		const delivered = planDiscordAttempt({
+			outcome: { ok: true, status: 204, errorCode: null, retryAfterMs: null },
+			priorAttempts: 1,
+			maxAttempts: 5,
+			retryBaseMs: 30_000,
+			maxRetryDelayMs: 600_000
+		});
+		expect(delivered).toEqual({ kind: 'delivered', attempts: 2, errorCode: null });
+	});
+
+	it('parses Retry-After seconds and ignores unsafe error strings', () => {
+		expect(parseRetryAfterMs('3')).toBe(3_000);
+		expect(parseRetryAfterMs(1.5)).toBe(1_500);
+		expect(parseRetryAfterMs('not-a-delay')).toBeNull();
+		expect(sanitizeDiscordErrorCode('http_500')).toBe('http_500');
+		expect(sanitizeDiscordErrorCode('timeout')).toBe('timeout');
+		expect(sanitizeDiscordErrorCode(WEBHOOK_URL)).toBeNull();
+		expect(sanitizeDiscordErrorCode('https://discord.com/api/webhooks/1/token')).toBeNull();
+		expect(sanitizeDiscordErrorCode('failed at /api/webhooks/1/token')).toBeNull();
+	});
+});
+
+describe('Discord embed payload redaction', () => {
+	it('includes only allowlisted moderation fields and never sensitive values', () => {
+		const sensitive = {
+			ip: '192.0.2.55',
+			email: 'private-player@example.test',
+			passwordHash: '$2y$10$synthetic-hash-never-embed',
+			notes: 'private moderator note never embed',
+			webhookUrl: WEBHOOK_URL,
+			smtpPassword: 'synthetic-smtp-secret'
+		};
+		const input = {
+			eventType: 'ban.created' as const,
+			entityType: 'ban',
+			entityId: 42,
+			playerName: 'Synthetic Player',
+			playerIdentity: 'STEAM_0:0:900000042',
+			reason: 'Synthetic reason',
+			durationSeconds: 7_776_000,
+			isPermanent: false,
+			endsAt: '2027-03-19T00:00:00.000Z',
+			adminDisplay: 'Synthetic Admin',
+			deepLink: 'https://bans.synthetic.test/bans/42',
+			occurredAt: '2026-12-19T00:00:00.000Z',
+			publicBaseUrl: 'https://bans.synthetic.test',
+			...sensitive
+		};
+		const payload = buildDiscordEventPayload(input);
+		const serialized = JSON.stringify(payload);
+		for (const value of Object.values(sensitive)) {
+			expect(serialized).not.toContain(value);
+		}
+		expect(serialized).not.toContain('192.0.2.55');
+		expect(serialized).not.toContain('example.test');
+		expect(serialized).not.toContain('$2y$');
+		expect(payload.allowed_mentions).toEqual({ parse: [] });
+		const embed = payload.embeds[0];
+		const fields = Object.fromEntries(embed.fields.map((field) => [field.name, field.value]));
+		expect(fields.Event).toBe('ban.created');
+		expect(fields.Player).toContain('Synthetic Player');
+		expect(fields.Reason).toBe('Synthetic reason');
+		expect(fields.Duration).toBe('90 days');
+		expect(fields.Expires).toBe('2027-03-19T00:00:00.000Z');
+		expect(fields.Admin).toBe('Synthetic Admin');
+		expect(fields.Link).toBe('https://bans.synthetic.test/bans/42');
+		expect(embed.timestamp).toBe('2026-12-19T00:00:00.000Z');
+	});
+
+	it('marks permanent punishments and derives a deep link when omitted', () => {
+		const payload = buildDiscordEventPayload({
+			eventType: 'ban.expired',
+			entityType: 'ban',
+			entityId: 7,
+			playerName: 'Permanent Player',
+			reason: 'Permanent reason',
+			isPermanent: true,
+			adminDisplay: 'Admin Two',
+			publicBaseUrl: 'https://bans.synthetic.test/'
+		});
+		const fields = Object.fromEntries(
+			payload.embeds[0].fields.map((field) => [field.name, field.value])
+		);
+		expect(fields.Duration).toBe('Permanent');
+		expect(fields.Expires).toBe('Never');
+		expect(fields.Link).toBe('https://bans.synthetic.test/bans/7');
+		expect(formatDiscordDuration(7_200)).toBe('2 hours');
+	});
+});
+
+describe('Discord webhook URL encryption at rest', () => {
+	it('round-trips AES-256-GCM ciphertext without storing the plaintext URL', () => {
+		const envelope = encryptWebhookUrl(WEBHOOK_URL, ENV);
+		expect(envelope.startsWith('v1.')).toBe(true);
+		expect(envelope).not.toContain(WEBHOOK_URL);
+		expect(envelope).not.toContain('synthetic-secret-token-value');
+		expect(decryptWebhookUrl(envelope, ENV)).toBe(WEBHOOK_URL);
+
+		// Random IV means the same URL encrypts differently each time.
+		expect(encryptWebhookUrl(WEBHOOK_URL, ENV)).not.toBe(envelope);
+
+		const hint = maskWebhookUrl(WEBHOOK_URL);
+		expect(hint).not.toContain('synthetic-secret-token-value');
+		expect(hint).toContain('discord.com');
+		expect(hint.endsWith('****alue')).toBe(true);
+
+		expect(isValidWebhookUrl(WEBHOOK_URL)).toBe(true);
+		expect(isValidWebhookUrl('http://127.0.0.1:18080/api/webhooks/1/synthetic')).toBe(true);
+		expect(isValidWebhookUrl('ftp://example.test/hook')).toBe(false);
+		expect(isValidWebhookUrl('not a url')).toBe(false);
+	});
+
+	it('fails closed when the key is missing, invalid, or ciphertext is tampered', () => {
+		const missing = (() => {
+			try {
+				encryptWebhookUrl(WEBHOOK_URL, {});
+				return null;
+			} catch (error) {
+				return error;
+			}
+		})();
+		expect(missing).toBeInstanceOf(ConfigError);
+		expect((missing as ConfigError).code).toBe('discord.encryption_key_missing');
+		expect(String((missing as ConfigError).message)).not.toContain(WEBHOOK_URL);
+		expect(JSON.stringify((missing as ConfigError).details ?? {})).not.toContain(WEBHOOK_URL);
+
+		let invalid: unknown;
+		try {
+			encryptWebhookUrl(WEBHOOK_URL, { APP_ENCRYPTION_KEY: 'too-short' });
+		} catch (error) {
+			invalid = error;
+		}
+		expect(invalid).toBeInstanceOf(ConfigError);
+		expect((invalid as ConfigError).code).toBe('discord.encryption_key_invalid');
+		expect(String((invalid as ConfigError).message)).not.toContain('too-short');
+
+		const envelope = encryptWebhookUrl(WEBHOOK_URL, ENV);
+		const parts = envelope.split('.');
+		const tampered = [parts[0], parts[1], parts[2], `${parts[3]}AAAA`].join('.');
+		let decryptError: unknown;
+		try {
+			decryptWebhookUrl(tampered, ENV);
+		} catch (error) {
+			decryptError = error;
+		}
+		expect(decryptError).toBeInstanceOf(ConfigError);
+		expect((decryptError as ConfigError).code).toBe('discord.webhook_url_decrypt_failed');
+		expect(String((decryptError as ConfigError).message)).not.toContain(WEBHOOK_URL);
+
+		// A different key also fails closed.
+		let wrongKeyError: unknown;
+		try {
+			decryptWebhookUrl(envelope, { APP_ENCRYPTION_KEY: randomBytes(32).toString('hex') });
+		} catch (error) {
+			wrongKeyError = error;
+		}
+		expect(wrongKeyError).toBeInstanceOf(ConfigError);
+		expect((wrongKeyError as ConfigError).code).toBe('discord.webhook_url_decrypt_failed');
+	});
+});
