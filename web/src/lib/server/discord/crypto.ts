@@ -7,7 +7,7 @@
  * and a masked hint. Errors and logs never include the URL, key, or ciphertext.
  */
 
-import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 import { ConfigError } from '../errors';
 
 export type EncryptionEnv = Readonly<Record<string, string | undefined>>;
@@ -18,6 +18,7 @@ const TAG_BYTES = 16;
 const KEY_BYTES = 32;
 
 export const MAX_WEBHOOK_URL_LENGTH = 2048;
+export const MAX_URL_HINT_LENGTH = 64;
 
 /**
  * Strictly decode a 32-byte key from 64 hex characters or canonical
@@ -103,7 +104,12 @@ export function assertValidWebhookUrl(value: unknown): string {
 	return value.trim();
 }
 
-/** Masked hint safe to show in the admin UI or store beside ciphertext. */
+/**
+ * Masked hint safe to show in the admin UI or store beside ciphertext.
+ * Always returns a bounded value (<= 64 chars) containing only the scheme,
+ * host (possibly truncated), a masked tail, and a short hash when needed;
+ * the full path/token is never included.
+ */
 export function maskWebhookUrl(url: string): string {
 	let parsed: URL;
 	try {
@@ -112,11 +118,31 @@ export function maskWebhookUrl(url: string): string {
 		return '****';
 	}
 	const segments = parsed.pathname.split('/').filter(Boolean);
-	const last = segments.pop() ?? '';
+	const last = segments.length > 0 ? segments[segments.length - 1] : '';
 	const suffix = last.length > 4 ? last.slice(-4) : '';
-	const maskedLast = suffix === '' ? '****' : `****${suffix}`;
-	const path = segments.length > 0 ? `/${segments.join('/')}/${maskedLast}` : `/${maskedLast}`;
-	return `${parsed.protocol}//${parsed.host}${path}`;
+	const tail = suffix === '' ? '****' : `****${suffix}`;
+	const prefix = `${parsed.protocol}//${parsed.host}`;
+	const simple = `${prefix}/${tail}`;
+	if (simple.length <= MAX_URL_HINT_LENGTH) return simple;
+	const digest = createHash('sha256')
+		.update(`${prefix}${parsed.pathname}`)
+		.digest('hex')
+		.slice(0, 12);
+	const fixedLength = 1 + tail.length + 1 + digest.length;
+	const prefixRoom = Math.max(0, MAX_URL_HINT_LENGTH - fixedLength);
+	return `${prefix.slice(0, prefixRoom)}/${tail}#${digest}`.slice(0, MAX_URL_HINT_LENGTH);
+}
+
+/** Validate a masked hint before persistence; never echoes the URL. */
+export function assertSafeUrlHint(hint: string): string {
+	if (typeof hint !== 'string' || hint.length === 0 || hint.length > MAX_URL_HINT_LENGTH) {
+		throw new ConfigError(
+			'discord.webhook_url_invalid',
+			'Discord webhook URL could not be stored safely',
+			{ status: 400 }
+		);
+	}
+	return hint;
 }
 
 /** Encrypt a webhook URL into the storage envelope. */

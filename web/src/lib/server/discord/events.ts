@@ -111,30 +111,42 @@ function sanitizeText(value: unknown, maxLength: number): string {
 	return cleaned.length > maxLength ? `${cleaned.slice(0, maxLength - 1)}…` : cleaned;
 }
 
-/** Sensitive shapes that must never survive in a player/admin display field. */
-const DISPLAY_REDACTIONS: readonly RegExp[] = [
-	/https?:\/\/[^\s]+/gi,
-	/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g,
-	/\$2[abxy]?\$\d{2}\$[./A-Za-z0-9]{53}/g,
-	/\b(?:\d{1,3}\.){3}\d{1,3}\b/g,
-	/(?:\b(?:[0-9a-fA-F]{1,4}:){3,7}[0-9a-fA-F]{1,4}\b|(?:[0-9a-fA-F]{1,4}:){1,7}:(?:[0-9a-fA-F]{1,4})?)/g
-];
+/** Allowlisted display token: Unicode letters/numbers/marks/emoji plus safe name punctuation. */
+const SAFE_DISPLAY_TOKEN = /^[\p{L}\p{N}\p{M}\p{So}_][\p{L}\p{N}\p{M}\p{So}._'-]*$/u;
+const DOTTED_NUMERIC = /^(?:\d{1,3}\.){1,3}\d{1,3}$/;
+const LONG_HEX = /^[0-9a-fA-F]{32,}$/;
+
+function isSafeDisplayToken(token: string): boolean {
+	if (!SAFE_DISPLAY_TOKEN.test(token)) return false;
+	const core = token.replace(/^['._-]+|['._-]+$/g, '');
+	if (core === '') return false;
+	if (DOTTED_NUMERIC.test(core)) return false;
+	if (LONG_HEX.test(core)) return false;
+	return true;
+}
 
 /**
- * Sanitize player/acting-admin display values: control characters removed,
- * and URLs, email addresses, bcrypt hashes, and IP literals redacted before
- * truncation so a sensitive value can never be emitted in an embed.
+ * Sanitize player/acting-admin/webhook display values using an allowlist
+ * tokenizer instead of narrow deny regexes. Each whitespace-separated token
+ * must consist only of safe name characters and must not be an IP-like or
+ * long-hex token; otherwise the whole token is replaced with `[redacted]`.
+ * This covers IPv4/IPv6 (compressed, bracketed, mixed, `::` forms), quoted
+ * and display-name email forms, URLs (`http(s)://`, protocol-relative `//`,
+ * `mailto:`, webhook paths), bcrypt hashes, and arbitrary paths/queries,
+ * because `@ : / \\ [ ] " $ = ? % + < >` and other separators are never
+ * allowlisted. Control characters are stripped before tokenization.
  */
 export function sanitizeDiscordDisplayName(value: unknown, maxLength = 128): string {
 	if (typeof value !== 'string') return '';
-	let cleaned = value
+	const normalized = value
 		.replace(/[\u0000-\u001f\u007f]+/g, ' ')
 		.replace(/\s+/g, ' ')
 		.trim();
-	for (const pattern of DISPLAY_REDACTIONS) {
-		cleaned = cleaned.replace(pattern, '[redacted]');
-	}
-	cleaned = cleaned.replace(/\s+/g, ' ').trim();
+	if (normalized === '') return '';
+	const cleaned = normalized
+		.split(' ')
+		.map((token) => (isSafeDisplayToken(token) ? token : '[redacted]'))
+		.join(' ');
 	return cleaned.length > maxLength ? `${cleaned.slice(0, maxLength - 1)}…` : cleaned;
 }
 

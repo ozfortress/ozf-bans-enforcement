@@ -11,6 +11,7 @@ import type { AppDatabase } from '../../src/lib/server/database';
 import { auditLog, bans, discordDeliveries, discordWebhooks } from '../../src/lib/server/db/schema';
 import {
 	DEFAULT_DISCORD_TIMEOUT_MS,
+	MAX_URL_HINT_LENGTH,
 	DiscordWebhookService,
 	DiscordWorker,
 	MemoryDiscordLogger,
@@ -993,7 +994,7 @@ describe.skipIf(!servicesEnabled)('Discord webhooks, encrypted outbox, worker, a
 		expect((await worker.tick()).processed).toBe(0);
 	});
 
-	it('redacts IP, email, bcrypt, and URL-shaped values from display fields end-to-end', async () => {
+	it('redacts IPv4/IPv6, quoted emails, bcrypt, and URL/path values from display fields end-to-end', async () => {
 		const service = makeService();
 		await createWebhook(service, { events: ['ban.created'] });
 		const bcrypt = '$2y$10$VhfKhJYpFB9EEl8uAxbq0eOeNXpqUsvwi.MlKAB/cYkjnhDz0I6De';
@@ -1003,8 +1004,8 @@ describe.skipIf(!servicesEnabled)('Discord webhooks, encrypted outbox, worker, a
 			eventType: 'ban.created' as const,
 			entityType: 'ban',
 			entityId: 1199,
-			playerName: `Safe Player 192.0.2.119 leaker@example.test ${bcrypt}`,
-			adminDisplay: `Safe Admin ${displayWebhookUrl} 198.51.100.119`,
+			playerName: `Safe Player ::1 ::abcd "foo bar"@example.com //discord.com/api/webhooks/9/body-token-secret ${bcrypt} 192.0.2.119 leaker@example.test`,
+			adminDisplay: `Safe Admin ::1 [::1] 2001:db8::1 ::ffff:192.0.2.1 ${displayWebhookUrl} 198.51.100.119`,
 			reason: 'Synthetic display reason',
 			occurredAt: clock.now(),
 			dedupeKey: 'ban-1199-created',
@@ -1018,16 +1019,33 @@ describe.skipIf(!servicesEnabled)('Discord webhooks, encrypted outbox, worker, a
 		expect(await worker.tick()).toMatchObject({ processed: 1, delivered: 1 });
 		const [delivery] = await db.select().from(discordDeliveries);
 		const request = server.requests()[0];
-		const serialized = JSON.stringify(delivery) + request.body + JSON.stringify(logger.events);
-		for (const forbidden of [
+		const serialized =
+			JSON.stringify(delivery) +
+			JSON.stringify(await auditRows()) +
+			request.body +
+			JSON.stringify(logger.events);
+		const forbiddenValues = [
+			'::1',
+			'::abcd',
+			'[::1]',
+			'2001:db8::1',
+			'::ffff:192.0.2.1',
+			'"foo bar"@example.com',
+			'foo bar',
+			'example.com',
+			'example.test',
+			'//discord.com/api/webhooks/9/body-token-secret',
+			'body-token-secret',
 			'192.0.2.119',
 			'198.51.100.119',
 			'leaker@example.test',
 			bcrypt,
 			'synthetic-display-secret-token-4411',
 			'STEAM_0:0:9000001199'
-		]) {
-			expect(serialized).not.toContain(forbidden);
+		];
+		for (const forbidden of forbiddenValues) {
+			expect(serialized, forbidden).not.toContain(forbidden);
+			expect(JSON.stringify(delivery.payload), forbidden).not.toContain(forbidden);
 		}
 		const body = JSON.parse(request.body) as {
 			embeds: Array<{ fields: Array<{ name: string; value: string }> }>;
@@ -1039,6 +1057,112 @@ describe.skipIf(!servicesEnabled)('Discord webhooks, encrypted outbox, worker, a
 		expect(fields.Player).toContain('[redacted]');
 		expect(fields.Admin).toContain('Safe Admin');
 		expect(fields.Admin).toContain('[redacted]');
+	});
+
+	it('sanitizes webhook display names before persistence, model, embed, and audit', async () => {
+		const logger = new MemoryDiscordLogger();
+		const service = makeService({ logger });
+		const rawName =
+			'Hook http://127.0.0.1:18080/api/webhooks/123/name-url-secret 198.51.100.77 name@example.com';
+		const created = await service.createWebhook(OWNER, {
+			name: rawName,
+			url: serverUrl(server),
+			events: ['ban.created']
+		});
+		expect(created.name).toContain('Hook');
+		expect(created.name).toContain('[redacted]');
+		for (const forbidden of [
+			'name-url-secret',
+			'198.51.100.77',
+			'name@example.com',
+			'127.0.0.1:18080'
+		]) {
+			expect(JSON.stringify(created), forbidden).not.toContain(forbidden);
+		}
+		const [stored] = await db
+			.select()
+			.from(discordWebhooks)
+			.where(eq(discordWebhooks.id, created.id));
+		expect(stored.name).toBe(created.name);
+
+		const sent = await service.testSend(OWNER, created.id);
+		expect(sent.ok).toBe(true);
+		const refreshed = await service.getWebhook(OWNER, created.id);
+		expect(JSON.stringify(refreshed)).not.toContain('name-url-secret');
+		const requestBody = server.requests()[0].body;
+		for (const forbidden of [
+			'name-url-secret',
+			'198.51.100.77',
+			'name@example.com'
+		]) {
+			expect(requestBody, forbidden).not.toContain(forbidden);
+		}
+
+		const updated = await service.updateWebhook(OWNER, created.id, {
+			name: 'Renamed https://discord.com/api/webhooks/1/update-secret 203.0.113.5 updated@example.com'
+		});
+		expect(updated.name).toContain('Renamed');
+		expect(updated.name).not.toContain('update-secret');
+		expect(updated.name).not.toContain('203.0.113.5');
+		expect(updated.name).not.toContain('updated@example.com');
+		await service.deleteWebhook(OWNER, created.id);
+
+		const serializedAudit = JSON.stringify(await auditRows());
+		const serializedLogs = JSON.stringify(logger.events);
+		for (const forbidden of [
+			'name-url-secret',
+			'198.51.100.77',
+			'name@example.com',
+			'127.0.0.1:18080',
+			'update-secret',
+			'203.0.113.5',
+			'updated@example.com'
+		]) {
+			expect(serializedAudit, forbidden).not.toContain(forbidden);
+			expect(serializedLogs, forbidden).not.toContain(forbidden);
+		}
+	});
+
+	it('bounds url_hint for long valid URLs and rejects over-length URLs with a typed error', async () => {
+		const service = makeService();
+		const longToken = `long-${'z'.repeat(200)}`;
+		const longUrl = `https://discord.com/api/webhooks/123456789/${longToken}`;
+		const created = await createWebhook(service, { url: longUrl });
+		expect(created.urlHint).toBeTruthy();
+		expect((created.urlHint ?? '').length).toBeLessThanOrEqual(MAX_URL_HINT_LENGTH);
+		expect(created.urlHint).not.toContain(longToken);
+		const [stored] = await db
+			.select()
+			.from(discordWebhooks)
+			.where(eq(discordWebhooks.id, created.id));
+		expect((stored.urlHint ?? '').length).toBeLessThanOrEqual(64);
+		expect(decryptWebhookUrl(stored.urlEncrypted, ENV)).toBe(longUrl);
+
+		const longUrl2 = `http://127.0.0.1:${TEST_SERVICE_PORTS.fakeWebhook}/api/webhooks/123/${'w'.repeat(200)}`;
+		const updated = await service.updateWebhook(OWNER, created.id, { url: longUrl2 });
+		expect((updated.urlHint ?? '').length).toBeLessThanOrEqual(MAX_URL_HINT_LENGTH);
+		expect(updated.urlHint).not.toContain('w'.repeat(200));
+
+		const prefix = 'https://discord.com/api/webhooks/1/';
+		const maxUrl = prefix + 'm'.repeat(2048 - prefix.length);
+		expect(maxUrl.length).toBe(2048);
+		const maxCreated = await createWebhook(service, { name: 'Max URL', url: maxUrl });
+		expect((maxCreated.urlHint ?? '').length).toBeLessThanOrEqual(MAX_URL_HINT_LENGTH);
+		expect(maxCreated.urlHint).not.toContain('m'.repeat(50));
+
+		const before = (await db.select().from(discordWebhooks)).length;
+		const overUrl = prefix + 'n'.repeat(2049 - prefix.length);
+		const error = await expectConfigError(
+			service.createWebhook(OWNER, {
+				name: 'Over URL',
+				url: overUrl,
+				events: ['ban.created']
+			}),
+			'discord.webhook_url_invalid',
+			400
+		);
+		expect(error.message).not.toContain(overUrl);
+		expect((await db.select().from(discordWebhooks)).length).toBe(before);
 	});
 
 	it('emits no Discord outbox rows when importing the legacy fixture', async () => {

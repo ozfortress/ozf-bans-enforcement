@@ -4,6 +4,8 @@ import { FakeClock } from '../../helpers/clock';
 import { ConfigError } from '../../../src/lib/server/errors';
 import {
 	MAX_DISCORD_RETRY_AFTER_MS,
+	MAX_URL_HINT_LENGTH,
+	assertSafeUrlHint,
 	buildDiscordEventPayload,
 	computeDiscordBackoffMs,
 	decryptWebhookUrl,
@@ -289,6 +291,86 @@ describe('Discord embed payload redaction', () => {
 		expect(sanitizeDiscordDisplayName('player@example.test')).not.toContain('example.test');
 		expect(sanitizeDiscordDisplayName(bcrypt)).not.toContain('$2y$');
 		expect(sanitizeDiscordDisplayName('Safe Player')).toBe('Safe Player');
+	});
+
+	it('uses allowlist tokenization to redact IPv6, quoted emails, URLs, paths, hashes, and IPs', () => {
+		const bcrypt = '$2y$10$VhfKhJYpFB9EEl8uAxbq0eOeNXpqUsvwi.MlKAB/cYkjnhDz0I6De';
+		const sensitiveValues = [
+			'::1',
+			'::abcd',
+			'[::1]',
+			'2001:db8::1',
+			'::ffff:192.0.2.1',
+			'"foo bar"@example.com',
+			'<quoted@example.com>',
+			'player@example.test',
+			'//discord.com/api/webhooks/1/body-token-secret',
+			'http://127.0.0.1:18080/api/webhooks/1/tok',
+			'https://discord.com/api/webhooks/1/tok',
+			'mailto:admin@example.com',
+			'/api/webhooks/9/body-token-secret',
+			'198.51.100.77',
+			bcrypt
+		];
+		for (const sensitive of sensitiveValues) {
+			const cleaned = sanitizeDiscordDisplayName(`Safe Player ${sensitive} Name`);
+			expect(cleaned, sensitive).not.toContain(sensitive);
+			expect(cleaned, sensitive).toContain('Safe Player');
+			expect(cleaned, sensitive).toContain('Name');
+			expect(cleaned, sensitive).not.toContain('example.com');
+		}
+		expect(sanitizeDiscordDisplayName('::1')).toBe('[redacted]');
+		expect(sanitizeDiscordDisplayName('::abcd')).toBe('[redacted]');
+		expect(sanitizeDiscordDisplayName('"foo bar"@example.com')).toBe(
+			'[redacted] [redacted]'
+		);
+		expect(sanitizeDiscordDisplayName('//discord.com/api/webhooks/1/tok')).toBe(
+			'[redacted]'
+		);
+		for (const safe of [
+			'Synthetic Player',
+			'Ozfortress Admin',
+			'名字',
+			'Player_1',
+			"O'Brien",
+			'xX_Pro-Xx',
+			'Emoji 🎮 Player'
+		]) {
+			expect(sanitizeDiscordDisplayName(safe), safe).toBe(safe);
+		}
+	});
+
+	it('bounds masked URL hints to 64 characters without leaking paths or tokens', () => {
+		const longToken = `secret-${'a'.repeat(160)}`;
+		const longUrl = `https://discord.com/api/webhooks/123456789/${longToken}`;
+		const hint = maskWebhookUrl(longUrl);
+		expect(hint.length).toBeLessThanOrEqual(MAX_URL_HINT_LENGTH);
+		expect(hint).not.toContain(longToken);
+		expect(hint).not.toContain('api/webhooks');
+		expect(hint).toContain('discord.com');
+
+		const longHostUrl = `https://${'a'.repeat(120)}.example.test/api/webhooks/1/token-tail-9876`;
+		const longHostHint = maskWebhookUrl(longHostUrl);
+		expect(longHostHint.length).toBeLessThanOrEqual(MAX_URL_HINT_LENGTH);
+		expect(longHostHint).not.toContain('a'.repeat(120));
+		expect(longHostHint).toContain('****9876');
+
+		expect(maskWebhookUrl('https://discord.com/api/webhooks/1/abcd').length).toBeLessThanOrEqual(
+			MAX_URL_HINT_LENGTH
+		);
+		expect(maskWebhookUrl('not a url')).toBe('****');
+
+		let caught: unknown;
+		try {
+			assertSafeUrlHint('x'.repeat(MAX_URL_HINT_LENGTH + 1));
+		} catch (error) {
+			caught = error;
+		}
+		expect(caught).toBeInstanceOf(ConfigError);
+		expect((caught as ConfigError).code).toBe('discord.webhook_url_invalid');
+		expect(assertSafeUrlHint('x'.repeat(MAX_URL_HINT_LENGTH)).length).toBe(
+			MAX_URL_HINT_LENGTH
+		);
 	});
 
 	it('marks permanent punishments and derives a deep link when omitted', () => {

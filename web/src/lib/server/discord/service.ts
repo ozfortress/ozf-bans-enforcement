@@ -23,6 +23,7 @@ import type { AppDatabase } from '../database';
 import { discordDeliveries, discordWebhooks, type DiscordDelivery, type DiscordWebhook } from '../db/schema';
 import { ConfigError } from '../errors';
 import {
+	assertSafeUrlHint,
 	assertValidWebhookUrl,
 	decryptWebhookUrl,
 	encryptWebhookUrl,
@@ -33,6 +34,7 @@ import {
 	buildDiscordTestPayload,
 	isDiscordEventType,
 	normalizeSubscribedEvents,
+	sanitizeDiscordDisplayName,
 	type DiscordEventType
 } from './events';
 import { consoleDiscordLogger, type DiscordLogger } from './logging';
@@ -127,7 +129,15 @@ function normalizeWebhookName(value: unknown): string {
 			{ status: 400 }
 		);
 	}
-	return cleaned;
+	// Display names are allowlist-sanitized before persistence, audit, or
+	// return so sensitive shapes (URLs/IPs/emails/hashes) never leak.
+	const sanitized = sanitizeDiscordDisplayName(cleaned, 128);
+	if (sanitized === '') {
+		throw new ConfigError('discord.webhook_name_invalid', 'Webhook name is invalid', {
+			status: 400
+		});
+	}
+	return sanitized;
 }
 
 function normalizeEnabled(value: unknown): boolean {
@@ -155,7 +165,7 @@ function storedEvents(value: unknown): DiscordEventType[] {
 function toWebhookView(row: DiscordWebhook): DiscordWebhookView {
 	return {
 		id: row.id,
-		name: row.name,
+		name: sanitizeDiscordDisplayName(row.name, 128) || 'Discord webhook',
 		urlHint: row.urlHint,
 		enabled: row.enabled,
 		events: storedEvents(row.events),
@@ -287,7 +297,7 @@ export class DiscordWebhookService {
 		// Encrypt before opening the transaction so a missing key fails closed
 		// with zero persisted rows and no plaintext ever reaching the database.
 		const urlEncrypted = encryptWebhookUrl(parsed.url, this.env);
-		const urlHint = maskWebhookUrl(parsed.url);
+		const urlHint = assertSafeUrlHint(maskWebhookUrl(parsed.url));
 		const at = this.clock.now();
 		const view = await this.db.transaction(async (tx) => {
 			const [result] = await tx.insert(discordWebhooks).values({
@@ -337,7 +347,7 @@ export class DiscordWebhookService {
 		let urlHint: string | undefined;
 		if (patch.url !== undefined) {
 			urlEncrypted = encryptWebhookUrl(patch.url, this.env);
-			urlHint = maskWebhookUrl(patch.url);
+			urlHint = assertSafeUrlHint(maskWebhookUrl(patch.url));
 		}
 		const at = this.clock.now();
 		const view = await this.db.transaction(async (tx) => {
@@ -352,7 +362,8 @@ export class DiscordWebhookService {
 					status: 404
 				});
 			}
-			const nextName = patch.name ?? existing.name;
+			const nextName =
+				patch.name ?? (sanitizeDiscordDisplayName(existing.name, 128) || 'Discord webhook');
 			const nextEnabled = patch.enabled ?? existing.enabled;
 			const nextEvents = patch.events ?? storedEvents(existing.events);
 			const nextEncrypted = urlEncrypted ?? existing.urlEncrypted;
@@ -414,6 +425,8 @@ export class DiscordWebhookService {
 					status: 404
 				});
 			}
+			const safeExistingName =
+				sanitizeDiscordDisplayName(existing.name, 128) || 'Discord webhook';
 			await tx.delete(discordWebhooks).where(eq(discordWebhooks.id, id));
 			await writeAudit(tx, this.audit, {
 				actor,
@@ -421,8 +434,8 @@ export class DiscordWebhookService {
 				severity: 'info',
 				entityType: 'webhook',
 				entityId: id,
-				message: `Deleted Discord webhook ${existing.name}`,
-				metadata: { webhookId: id, name: existing.name },
+				message: `Deleted Discord webhook ${safeExistingName}`,
+				metadata: { webhookId: id, name: safeExistingName },
 				at
 			});
 		});
@@ -462,9 +475,11 @@ export class DiscordWebhookService {
 			});
 		}
 		const at = this.clock.now();
+		const safeWebhookName =
+			sanitizeDiscordDisplayName(webhook.name, 128) || 'Discord webhook';
 		const url = decryptWebhookUrl(webhook.urlEncrypted, this.env);
 		const payload = buildDiscordTestPayload({
-			webhookName: webhook.name,
+			webhookName: safeWebhookName,
 			occurredAt: at,
 			publicBaseUrl:
 				(this.env as EnvWithOptionalBase).PUBLIC_BASE_URL ?? (this.env as EnvWithOptionalBase).ORIGIN
@@ -508,7 +523,7 @@ export class DiscordWebhookService {
 				severity: outcome.ok ? 'info' : 'warning',
 				entityType: 'webhook',
 				entityId: webhook.id,
-				message: `Test delivery for Discord webhook ${webhook.name}`,
+				message: `Test delivery for Discord webhook ${safeWebhookName}`,
 				metadata: {
 					webhookId: webhook.id,
 					deliveryId,
