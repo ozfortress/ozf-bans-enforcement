@@ -26,7 +26,7 @@ sourcebans-pp/
 !web/drizzle/*.sql
 
 # Uploads and runtime data
-uploads/
+/uploads/
 web/uploads/
 web/data/uploads/
 data/uploads/

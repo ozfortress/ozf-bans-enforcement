@@ -1,0 +1,372 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ozf-bans public API",
+    "version": "1.0.0",
+    "description": "Public ban and comms check API v1. No API keys are required. The success and error payloads are frozen by docs/public-api.md."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "paths": {
+    "/api/v1/bans/check": {
+      "get": {
+        "operationId": "checkBan",
+        "summary": "Check active bans and comms for a SteamID or IP address",
+        "description": "Accepts exactly one of steamid (Steam2, Steam3, or Steam64) or ip (IPv4 or IPv6). Returns the highest-precedence active ban and every active comm for SteamID queries. Active means removed_at IS NULL and (is_permanent = 1 or ends_at > now). Ban precedence is is_permanent DESC, created_at DESC, id DESC.",
+        "parameters": [
+          {
+            "name": "steamid",
+            "in": "query",
+            "required": false,
+            "description": "Steam2 (STEAM_X:Y:Z), Steam3 ([U:1:N] or U:1:N), or Steam64 decimal identity. Whitespace is trimmed and the value is canonicalized to Steam64. Mutually exclusive with ip.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ip",
+            "in": "query",
+            "required": false,
+            "description": "IPv4 dotted-quad or IPv6 literal, canonicalized to dotted-quad IPv4 or RFC 5952 lowercase IPv6. Matches active IP-target bans only. Mutually exclusive with steamid.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Check result for a valid identity. No match returns banned false, ban null, commsBanned false, and an empty comms array.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicCheckResponse"
+                },
+                "examples": {
+                  "bannedPermanentWithComms": {
+                    "value": {
+                      "schemaVersion": 1,
+                      "checkedAt": "2026-12-19T00:00:00.000Z",
+                      "query": {
+                        "type": "steamid",
+                        "value": "76561198860265728"
+                      },
+                      "banned": true,
+                      "ban": {
+                        "id": 42,
+                        "playerName": "Synthetic Player",
+                        "reason": "Permanent OZF Ban",
+                        "createdAt": "2026-12-01T00:00:00.000Z",
+                        "expiresAt": null,
+                        "permanent": true
+                      },
+                      "commsBanned": true,
+                      "comms": [
+                        {
+                          "id": 7,
+                          "type": "mute",
+                          "reason": "Synthetic comms reason",
+                          "createdAt": "2026-12-10T00:00:00.000Z",
+                          "expiresAt": "2027-01-10T00:00:00.000Z",
+                          "permanent": false
+                        }
+                      ]
+                    }
+                  },
+                  "bannedTimedByIp": {
+                    "value": {
+                      "schemaVersion": 1,
+                      "checkedAt": "2026-12-19T00:00:00.000Z",
+                      "query": {
+                        "type": "ip",
+                        "value": "192.0.2.10"
+                      },
+                      "banned": true,
+                      "ban": {
+                        "id": 43,
+                        "playerName": "Synthetic Player",
+                        "reason": "Synthetic timed reason",
+                        "createdAt": "2026-12-15T00:00:00.000Z",
+                        "expiresAt": "2027-03-15T00:00:00.000Z",
+                        "permanent": false
+                      },
+                      "commsBanned": false,
+                      "comms": []
+                    }
+                  },
+                  "noMatch": {
+                    "value": {
+                      "schemaVersion": 1,
+                      "checkedAt": "2026-12-19T00:00:00.000Z",
+                      "query": {
+                        "type": "steamid",
+                        "value": "76561198860265729"
+                      },
+                      "banned": false,
+                      "ban": null,
+                      "commsBanned": false,
+                      "comms": []
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing, ambiguous, or malformed identity input. The error code is stable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicCheckErrorResponse"
+                },
+                "examples": {
+                  "missingQuery": {
+                    "value": {
+                      "error": {
+                        "code": "query_required",
+                        "message": "Exactly one of steamid or ip is required"
+                      }
+                    }
+                  },
+                  "ambiguousQuery": {
+                    "value": {
+                      "error": {
+                        "code": "ambiguous_query",
+                        "message": "Exactly one of steamid or ip is required"
+                      }
+                    }
+                  },
+                  "invalidSteamId": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_steam_id",
+                        "message": "Invalid Steam ID"
+                      }
+                    }
+                  },
+                  "invalidIp": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_ip",
+                        "message": "Invalid IP address"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error. Details are never disclosed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicCheckErrorResponse"
+                },
+                "examples": {
+                  "internalError": {
+                    "value": {
+                      "error": {
+                        "code": "internal_error",
+                        "message": "Internal server error"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "PublicCheckResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schemaVersion",
+          "checkedAt",
+          "query",
+          "banned",
+          "ban",
+          "commsBanned",
+          "comms"
+        ],
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "const": 1
+          },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "query": {
+            "$ref": "#/components/schemas/PublicCheckQuery"
+          },
+          "banned": {
+            "type": "boolean"
+          },
+          "ban": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PublicCheckBan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "commsBanned": {
+            "type": "boolean"
+          },
+          "comms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicCheckComms"
+            }
+          }
+        }
+      },
+      "PublicCheckQuery": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "value"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "steamid",
+              "ip"
+            ]
+          },
+          "value": {
+            "type": "string",
+            "description": "Canonical Steam64 decimal for steamid queries, or canonical IPv4/RFC 5952 IPv6 for ip queries."
+          }
+        }
+      },
+      "PublicCheckBan": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "playerName",
+          "reason",
+          "createdAt",
+          "expiresAt",
+          "permanent"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "playerName": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "permanent": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PublicCheckComms": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "type",
+          "reason",
+          "createdAt",
+          "expiresAt",
+          "permanent"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "mute",
+              "gag",
+              "silence",
+              "unknown"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "permanent": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PublicCheckErrorResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "query_required",
+                  "ambiguous_query",
+                  "identity_required",
+                  "invalid_steam_id",
+                  "ip_required",
+                  "invalid_ip",
+                  "internal_error"
+                ]
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
