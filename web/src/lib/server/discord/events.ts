@@ -87,7 +87,6 @@ export interface DiscordEventInput {
 	entityType?: string | null;
 	entityId?: number | null;
 	playerName: string;
-	playerIdentity?: string | null;
 	reason?: string | null;
 	durationSeconds?: number | null;
 	isPermanent?: boolean;
@@ -109,6 +108,33 @@ function sanitizeText(value: unknown, maxLength: number): string {
 		.replace(/[\u0000-\u001f\u007f]+/g, ' ')
 		.replace(/\s+/g, ' ')
 		.trim();
+	return cleaned.length > maxLength ? `${cleaned.slice(0, maxLength - 1)}…` : cleaned;
+}
+
+/** Sensitive shapes that must never survive in a player/admin display field. */
+const DISPLAY_REDACTIONS: readonly RegExp[] = [
+	/https?:\/\/[^\s]+/gi,
+	/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g,
+	/\$2[abxy]?\$\d{2}\$[./A-Za-z0-9]{53}/g,
+	/\b(?:\d{1,3}\.){3}\d{1,3}\b/g,
+	/(?:\b(?:[0-9a-fA-F]{1,4}:){3,7}[0-9a-fA-F]{1,4}\b|(?:[0-9a-fA-F]{1,4}:){1,7}:(?:[0-9a-fA-F]{1,4})?)/g
+];
+
+/**
+ * Sanitize player/acting-admin display values: control characters removed,
+ * and URLs, email addresses, bcrypt hashes, and IP literals redacted before
+ * truncation so a sensitive value can never be emitted in an embed.
+ */
+export function sanitizeDiscordDisplayName(value: unknown, maxLength = 128): string {
+	if (typeof value !== 'string') return '';
+	let cleaned = value
+		.replace(/[\u0000-\u001f\u007f]+/g, ' ')
+		.replace(/\s+/g, ' ')
+		.trim();
+	for (const pattern of DISPLAY_REDACTIONS) {
+		cleaned = cleaned.replace(pattern, '[redacted]');
+	}
+	cleaned = cleaned.replace(/\s+/g, ' ').trim();
 	return cleaned.length > maxLength ? `${cleaned.slice(0, maxLength - 1)}…` : cleaned;
 }
 
@@ -164,9 +190,7 @@ function eventColor(eventType: DiscordEventType): number {
 /** Build the outbound Discord webhook payload (safe allowlist projection). */
 export function buildDiscordEventPayload(input: DiscordEventInput): DiscordWebhookPayload {
 	const eventType = input.eventType;
-	const player = sanitizeText(input.playerName, 256) || 'Unknown player';
-	const identity = sanitizeText(input.playerIdentity, 128);
-	const playerValue = identity === '' ? player : `${player} (${identity})`;
+	const player = sanitizeDiscordDisplayName(input.playerName, 256) || 'Unknown player';
 	const reason = sanitizeText(input.reason, MAX_FIELD_VALUE) || 'No reason provided';
 	const isPermanent = input.isPermanent === true;
 	const duration = isPermanent
@@ -177,7 +201,7 @@ export function buildDiscordEventPayload(input: DiscordEventInput): DiscordWebho
 	const expires = isPermanent
 		? 'Never'
 		: (isoString(input.endsAt) ?? 'Not specified');
-	const adminDisplay = sanitizeText(input.adminDisplay, 128) || 'System';
+	const adminDisplay = sanitizeDiscordDisplayName(input.adminDisplay, 128) || 'System';
 	const deepLink =
 		sanitizeText(input.deepLink, 512) ||
 		sanitizeText(
@@ -192,7 +216,7 @@ export function buildDiscordEventPayload(input: DiscordEventInput): DiscordWebho
 		color: eventColor(eventType),
 		fields: [
 			{ name: 'Event', value: eventType, inline: true },
-			{ name: 'Player', value: sanitizeText(playerValue, MAX_FIELD_VALUE), inline: true },
+			{ name: 'Player', value: sanitizeText(player, MAX_FIELD_VALUE), inline: true },
 			{ name: 'Reason', value: reason, inline: false },
 			{ name: 'Duration', value: duration, inline: true },
 			{ name: 'Expires', value: sanitizeText(expires, MAX_FIELD_VALUE), inline: true },
@@ -214,7 +238,7 @@ export function buildDiscordTestPayload(input: {
 	occurredAt?: Date | string | null;
 	publicBaseUrl?: string | null;
 } = {}): DiscordWebhookPayload {
-	const name = sanitizeText(input.webhookName, 128) || 'Discord webhook';
+	const name = sanitizeDiscordDisplayName(input.webhookName, 128) || 'Discord webhook';
 	const occurred = isoString(input.occurredAt) ?? new Date().toISOString();
 	return {
 		embeds: [

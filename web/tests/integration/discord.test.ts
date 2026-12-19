@@ -18,6 +18,7 @@ import {
 	enqueueDiscordEvent,
 	getRuntimeDiscordWorker,
 	resetRuntimeDiscordWorkersForTests,
+	type DiscordFetch,
 	type DiscordWorkerScheduler,
 	type DiscordOutboxEventInput
 } from '../../src/lib/server/discord';
@@ -422,7 +423,6 @@ describe.skipIf(!servicesEnabled)('Discord webhooks, encrypted outbox, worker, a
 				entityType: 'ban',
 				entityId: 501,
 				playerName: 'Synthetic Player',
-				playerIdentity: 'STEAM_0:0:900000501',
 				reason: 'Synthetic reason',
 				durationSeconds: 3_600,
 				isPermanent: false,
@@ -576,7 +576,6 @@ describe.skipIf(!servicesEnabled)('Discord webhooks, encrypted outbox, worker, a
 				entityType: 'ban',
 				entityId: 601,
 				playerName: 'Down Discord Player',
-				playerIdentity: 'STEAM_0:0:900000601',
 				reason: 'Synthetic downtime reason',
 				durationSeconds: 7_776_000,
 				endsAt: new Date(clock.nowMs() + 7_776_000_000),
@@ -642,7 +641,6 @@ describe.skipIf(!servicesEnabled)('Discord webhooks, encrypted outbox, worker, a
 			Link: 'https://bans.synthetic.test/bans/601'
 		});
 		expect(fields.Player).toContain('Down Discord Player');
-		expect(fields.Player).toContain('STEAM_0:0:900000601');
 		expect(fields.Expires).not.toBe('Not specified');
 		expect(fields.Duration).toBe('90 days');
 		expect(JSON.stringify(logger.events)).not.toContain(TOKEN);
@@ -916,6 +914,131 @@ describe.skipIf(!servicesEnabled)('Discord webhooks, encrypted outbox, worker, a
 		expect(runtimeA.getStats().running).toBe(false);
 		runtimeA.stop();
 		resetRuntimeDiscordWorkersForTests();
+	});
+
+	it('bounds hostile Retry-After values and still advances attempts to dead-letter', async () => {
+		const service = makeService();
+		await createWebhook(service, { events: ['ban.created'] });
+		await db.transaction(async (tx) => {
+			await enqueueDiscordEvent(tx, {
+				eventType: 'ban.created',
+				entityType: 'ban',
+				entityId: 1150,
+				playerName: 'Hostile Retry Player',
+				reason: 'Synthetic hostile retry reason',
+				occurredAt: clock.now(),
+				dedupeKey: 'ban-1150-created'
+			});
+		});
+		const retryHeaders = [
+			'100000000000000',
+			'not-a-number',
+			'-5',
+			new Date(Date.now() - 60_000).toUTCString()
+		];
+		const retryBodies = [
+			'{"retry_after":100000000000000}',
+			'{"retry_after":"soon"}',
+			'{"retry_after":-3}',
+			'{}'
+		];
+		let calls = 0;
+		const fetchImpl = (async () => {
+			const index = Math.min(calls, retryHeaders.length - 1);
+			const header = retryHeaders[index];
+			const body = retryBodies[index];
+			calls += 1;
+			return {
+				status: 429,
+				headers: {
+					get: (name: string) => (name.toLowerCase() === 'retry-after' ? header : null)
+				},
+				text: async () => body
+			};
+		}) as unknown as DiscordFetch;
+		const logger = new MemoryDiscordLogger();
+		const worker = makeWorker(logger, { fetchImpl, maxAttempts: 4, retryBaseMs: 1_000 });
+		const delays = [1_000, 2_000, 4_000];
+		for (let attempt = 0; attempt < 4; attempt += 1) {
+			if (attempt > 0) clock.advance(delays[attempt - 1]);
+			const summary = await worker.tick();
+			expect(summary).toMatchObject({
+				processed: 1,
+				retried: attempt < 3 ? 1 : 0,
+				dead: attempt === 3 ? 1 : 0
+			});
+			const [delivery] = await db.select().from(discordDeliveries);
+			expect(delivery.attempts).toBe(attempt + 1);
+			expect(delivery.lockedBy).toBeNull();
+			expect(delivery.lockedUntil).toBeNull();
+			if (attempt < 3) {
+				expect(delivery.status).toBe('pending');
+				expect(delivery.nextAttemptAt?.getTime()).toBe(clock.nowMs() + delays[attempt]);
+				expect(delivery.lastError).toBe('rate_limited');
+			}
+		}
+		const [delivery] = await db.select().from(discordDeliveries);
+		expect(delivery).toMatchObject({
+			status: 'dead_letter',
+			attempts: 4,
+			responseStatus: 429,
+			lastError: 'rate_limited',
+			lockedBy: null,
+			lockedUntil: null
+		});
+		expect(calls).toBe(4);
+		expect(JSON.stringify(logger.events)).not.toContain('processing_error');
+		// Once dead-lettered it is not claimed again.
+		clock.advanceHours(2);
+		expect((await worker.tick()).processed).toBe(0);
+	});
+
+	it('redacts IP, email, bcrypt, and URL-shaped values from display fields end-to-end', async () => {
+		const service = makeService();
+		await createWebhook(service, { events: ['ban.created'] });
+		const bcrypt = '$2y$10$VhfKhJYpFB9EEl8uAxbq0eOeNXpqUsvwi.MlKAB/cYkjnhDz0I6De';
+		const displayWebhookUrl = serverUrl(server, 'synthetic-display-secret-token-4411');
+		const extra = { playerIdentity: 'STEAM_0:0:9000001199' };
+		const event = {
+			eventType: 'ban.created' as const,
+			entityType: 'ban',
+			entityId: 1199,
+			playerName: `Safe Player 192.0.2.119 leaker@example.test ${bcrypt}`,
+			adminDisplay: `Safe Admin ${displayWebhookUrl} 198.51.100.119`,
+			reason: 'Synthetic display reason',
+			occurredAt: clock.now(),
+			dedupeKey: 'ban-1199-created',
+			...extra
+		};
+		await db.transaction(async (tx) => {
+			await enqueueDiscordEvent(tx, event as DiscordOutboxEventInput);
+		});
+		const logger = new MemoryDiscordLogger();
+		const worker = makeWorker(logger);
+		expect(await worker.tick()).toMatchObject({ processed: 1, delivered: 1 });
+		const [delivery] = await db.select().from(discordDeliveries);
+		const request = server.requests()[0];
+		const serialized = JSON.stringify(delivery) + request.body + JSON.stringify(logger.events);
+		for (const forbidden of [
+			'192.0.2.119',
+			'198.51.100.119',
+			'leaker@example.test',
+			bcrypt,
+			'synthetic-display-secret-token-4411',
+			'STEAM_0:0:9000001199'
+		]) {
+			expect(serialized).not.toContain(forbidden);
+		}
+		const body = JSON.parse(request.body) as {
+			embeds: Array<{ fields: Array<{ name: string; value: string }> }>;
+		};
+		const fields = Object.fromEntries(
+			body.embeds[0].fields.map((field) => [field.name, field.value])
+		);
+		expect(fields.Player).toContain('Safe Player');
+		expect(fields.Player).toContain('[redacted]');
+		expect(fields.Admin).toContain('Safe Admin');
+		expect(fields.Admin).toContain('[redacted]');
 	});
 
 	it('emits no Discord outbox rows when importing the legacy fixture', async () => {

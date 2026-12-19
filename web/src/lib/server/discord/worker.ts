@@ -36,6 +36,7 @@ import {
 	DEFAULT_DISCORD_RETRY_BASE_MS,
 	DEFAULT_DISCORD_TIMEOUT_MS,
 	DEFAULT_DISCORD_WORKER_POLL_MS,
+	computeDiscordBackoffMs,
 	planDiscordAttempt,
 	type DiscordHttpOutcome
 } from './schedule';
@@ -289,7 +290,10 @@ export class DiscordWorker {
 			try {
 				await this.attemptRow(row, now, summary);
 			} catch {
-				// Never let one unexpected row error abort the batch or loop.
+				// Never let one unexpected row error abort the batch or loop, and never
+				// leave the row leased forever: count the attempt, reschedule with
+				// bounded backoff, or dead-letter at the budget.
+				await this.handleRowProcessingError(row, now);
 				this.logger.log({
 					event: 'discord.skipped',
 					deliveryId: row.id,
@@ -297,6 +301,55 @@ export class DiscordWorker {
 					eventType: row.eventType,
 					reason: 'processing_error'
 				});
+			}
+		}
+	}
+
+	private async handleRowProcessingError(row: DiscordDelivery, now: Date): Promise<void> {
+		const attempts = row.attempts + 1;
+		const guard = and(
+			eq(discordDeliveries.id, row.id),
+			eq(discordDeliveries.status, 'pending'),
+			eq(discordDeliveries.lockedBy, this.workerId)
+		);
+		try {
+			if (attempts >= this.maxAttempts) {
+				await this.workerDb
+					.update(discordDeliveries)
+					.set({
+						status: 'dead_letter',
+						attempts,
+						lastAttemptAt: now,
+						lastError: 'processing_error',
+						lockedBy: null,
+						lockedUntil: null,
+						updatedAt: now
+					})
+					.where(guard);
+				return;
+			}
+			const delayMs = computeDiscordBackoffMs(this.retryBaseMs, this.maxRetryDelayMs, attempts);
+			await this.workerDb
+				.update(discordDeliveries)
+				.set({
+					attempts,
+					lastAttemptAt: now,
+					nextAttemptAt: new Date(now.getTime() + delayMs),
+					lastError: 'processing_error',
+					lockedBy: null,
+					lockedUntil: null,
+					updatedAt: now
+				})
+				.where(guard);
+		} catch {
+			// Best-effort lease release so a later tick can reclaim the row.
+			try {
+				await this.workerDb
+					.update(discordDeliveries)
+					.set({ lockedBy: null, lockedUntil: null, updatedAt: now })
+					.where(and(eq(discordDeliveries.id, row.id), eq(discordDeliveries.lockedBy, this.workerId)));
+			} catch {
+				// Lease expiry recovery remains the final fallback.
 			}
 		}
 	}

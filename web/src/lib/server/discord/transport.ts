@@ -6,7 +6,11 @@
  * machine codes (`timeout`, `network_error`, `http_<status>`, `rate_limited`).
  */
 
-import { DEFAULT_DISCORD_TIMEOUT_MS, type DiscordHttpOutcome } from './schedule';
+import {
+	DEFAULT_DISCORD_TIMEOUT_MS,
+	MAX_DISCORD_RETRY_AFTER_MS,
+	type DiscordHttpOutcome
+} from './schedule';
 import type { DiscordWebhookPayload } from './events';
 
 export interface DiscordFetchResponse {
@@ -30,20 +34,30 @@ export interface DiscordTransportOptions {
 	timeoutMs?: number;
 }
 
-/** Parse a Retry-After header or Discord JSON `retry_after` (seconds). */
+/**
+ * Parse a Retry-After header or Discord JSON `retry_after` (seconds).
+ * Invalid, non-finite, negative, past-date, or over-cap values return null so
+ * the planner falls back to normal exponential backoff instead of creating
+ * an invalid/stuck next-attempt timestamp.
+ */
 export function parseRetryAfterMs(value: unknown): number | null {
-	if (typeof value === 'number' && Number.isFinite(value) && value >= 0) {
-		return Math.ceil(value * 1000);
+	if (typeof value === 'number') {
+		if (!Number.isFinite(value) || value < 0) return null;
+		const ms = Math.ceil(value * 1000);
+		if (!Number.isFinite(ms) || ms > MAX_DISCORD_RETRY_AFTER_MS) return null;
+		return ms;
 	}
 	if (typeof value === 'string') {
 		const trimmed = value.trim();
 		if (trimmed === '') return null;
-		const seconds = Number(trimmed);
-		if (Number.isFinite(seconds) && seconds >= 0) return Math.ceil(seconds * 1000);
+		if (/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(trimmed)) {
+			return parseRetryAfterMs(Number(trimmed));
+		}
 		const dateMs = Date.parse(trimmed);
 		if (Number.isFinite(dateMs)) {
 			const delta = dateMs - Date.now();
-			return delta > 0 ? delta : 0;
+			if (delta <= 0 || delta > MAX_DISCORD_RETRY_AFTER_MS) return null;
+			return delta;
 		}
 	}
 	return null;

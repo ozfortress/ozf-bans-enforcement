@@ -12,6 +12,8 @@ export const DEFAULT_DISCORD_LEASE_MS = 60_000;
 export const DEFAULT_DISCORD_WORKER_POLL_MS = 250;
 export const DEFAULT_DISCORD_BATCH_SIZE = 10;
 export const DEFAULT_DISCORD_TIMEOUT_MS = 5_000;
+/** Upper bound for a server-supplied Retry-After (one day); larger values fall back to backoff. */
+export const MAX_DISCORD_RETRY_AFTER_MS = 24 * 60 * 60_000;
 export const DEFAULT_DISCORD_RATE_LIMIT_FALLBACK_MS = 1_000;
 
 export interface DiscordHttpOutcome {
@@ -59,9 +61,10 @@ export function planDiscordAttempt(params: {
 	const { outcome, priorAttempts, maxAttempts, retryBaseMs, maxRetryDelayMs } = params;
 	const attempts = priorAttempts + 1;
 	const status = outcome.status;
-	const errorCode =
-		outcome.errorCode ??
-		(status !== null ? `http_${status}` : 'unknown_error');
+	const isRateLimited = status === 429 || outcome.errorCode === 'rate_limited';
+	const errorCode = isRateLimited
+		? 'rate_limited'
+		: (outcome.errorCode ?? (status !== null ? `http_${status}` : 'unknown_error'));
 
 	if (outcome.ok) {
 		return { kind: 'delivered', attempts, errorCode: null };
@@ -78,12 +81,22 @@ export function planDiscordAttempt(params: {
 		return { kind: 'dead_letter', attempts, errorCode };
 	}
 
-	if (status === 429 || outcome.errorCode === 'rate_limited') {
-		const retryAfter =
-			outcome.retryAfterMs !== null && Number.isFinite(outcome.retryAfterMs) && outcome.retryAfterMs >= 0
-				? outcome.retryAfterMs
-				: DEFAULT_DISCORD_RATE_LIMIT_FALLBACK_MS;
-		return { kind: 'retry', attempts, delayMs: retryAfter, errorCode: 'rate_limited' };
+	if (isRateLimited) {
+		const retryAfter = outcome.retryAfterMs;
+		const bounded =
+			retryAfter !== null &&
+			Number.isFinite(retryAfter) &&
+			retryAfter >= 0 &&
+			retryAfter <= MAX_DISCORD_RETRY_AFTER_MS
+				? retryAfter
+				: null;
+		return {
+			kind: 'retry',
+			attempts,
+			delayMs:
+				bounded ?? computeDiscordBackoffMs(retryBaseMs, maxRetryDelayMs, attempts),
+			errorCode: 'rate_limited'
+		};
 	}
 
 	return {

@@ -19,9 +19,38 @@ const KEY_BYTES = 32;
 
 export const MAX_WEBHOOK_URL_LENGTH = 2048;
 
+/**
+ * Strictly decode a 32-byte key from 64 hex characters or canonical
+ * base64/base64url (optionally padded). Node's base64 decoder is lenient, so
+ * syntax, padding, canonical bits, and decoded length are all checked here.
+ */
+function decodeStrictEncryptionKey(raw: string): Buffer | null {
+	if (/^[0-9a-fA-F]{64}$/.test(raw)) {
+		return Buffer.from(raw, 'hex');
+	}
+	const standard = /^[A-Za-z0-9+/]+={0,2}$/.test(raw);
+	const urlsafe = /^[A-Za-z0-9_-]+={0,2}$/.test(raw);
+	if (!standard && !urlsafe) return null;
+	const unpadded = raw.replace(/=+$/, '');
+	const padding = raw.slice(unpadded.length);
+	if (unpadded.length === 0) return null;
+	const remainder = unpadded.length % 4;
+	if (remainder === 1) return null;
+	const neededPadding = (4 - remainder) % 4;
+	if (padding.length > 0) {
+		if (raw.length % 4 !== 0) return null;
+		if (padding.length !== neededPadding) return null;
+	}
+	const normalized = `${unpadded.replace(/-/g, '+').replace(/_/g, '/')}${'='.repeat(neededPadding)}`;
+	const bytes = Buffer.from(normalized, 'base64');
+	const canonical = standard ? bytes.toString('base64').replace(/=+$/, '') : bytes.toString('base64url');
+	if (canonical !== unpadded) return null;
+	return bytes;
+}
+
 /** Resolve and validate the 32-byte encryption key, failing closed. */
 export function resolveEncryptionKey(env: EncryptionEnv = process.env): Buffer {
-	const raw = (env.APP_ENCRYPTION_KEY ?? '').trim();
+	const raw = env.APP_ENCRYPTION_KEY ?? '';
 	if (raw === '') {
 		throw new ConfigError(
 			'discord.encryption_key_missing',
@@ -29,14 +58,15 @@ export function resolveEncryptionKey(env: EncryptionEnv = process.env): Buffer {
 			{ status: 500 }
 		);
 	}
-	let key: Buffer;
-	if (/^[0-9a-fA-F]{64}$/.test(raw)) {
-		key = Buffer.from(raw, 'hex');
-	} else {
-		const normalized = raw.replace(/-/g, '+').replace(/_/g, '/');
-		key = Buffer.from(normalized, 'base64');
+	if (/\s/.test(raw)) {
+		throw new ConfigError(
+			'discord.encryption_key_invalid',
+			'Discord webhook encryption key must decode to 32 bytes',
+			{ status: 500 }
+		);
 	}
-	if (key.length !== KEY_BYTES) {
+	const key = decodeStrictEncryptionKey(raw);
+	if (!key || key.length !== KEY_BYTES) {
 		throw new ConfigError(
 			'discord.encryption_key_invalid',
 			'Discord webhook encryption key must decode to 32 bytes',
