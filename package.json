@@ -1,0 +1,7 @@
+{
+  "name": "ozf-bans-enforcement",
+  "private": true,
+  "scripts": {
+    "check:docs": "node scripts/check-docs.mjs"
+  }
+}
