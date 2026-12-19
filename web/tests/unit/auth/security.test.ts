@@ -42,7 +42,12 @@ import {
 	verifyPassword
 } from '../../../src/lib/server/auth/crypto';
 import { FixedWindowRateLimiter } from '../../../src/lib/server/auth/rate-limit';
-import { safeRedirectTarget } from '../../../src/lib/server/auth/http';
+import {
+	getRuntimeAuthService,
+	resetRuntimeAuthCachesForTests,
+	safeRedirectTarget
+} from '../../../src/lib/server/auth/http';
+import type { AppDatabase } from '../../../src/lib/server/database';
 
 describe('session cookies', () => {
 	const expires = new Date('2026-12-20T00:00:00.000Z');
@@ -222,6 +227,32 @@ describe('password and crypto helpers', () => {
 		expect(constantTimeEqual('abc', 'abc')).toBe(true);
 		expect(constantTimeEqual('abc', 'abd')).toBe(false);
 		expect(constantTimeEqual('abc', 'abcd')).toBe(false);
+	});
+});
+
+describe('runtime auth service cache', () => {
+	it('reuses the same runtime service/limiter for equivalent config and isolates different configs', () => {
+		const fakeDb = {} as AppDatabase;
+		const env = {
+			ORIGIN: 'http://127.0.0.1:4173',
+			SESSION_SECRET: 'synthetic-runtime-secret',
+			COOKIE_SECURE: '0'
+		};
+		resetRuntimeAuthCachesForTests();
+		const first = getRuntimeAuthService(env, fakeDb);
+		const second = getRuntimeAuthService({ ...env }, fakeDb);
+		expect(second).toBe(first);
+
+		const otherOrigin = getRuntimeAuthService(
+			{ ...env, ORIGIN: 'https://other.example.test' },
+			fakeDb
+		);
+		expect(otherOrigin).not.toBe(first);
+
+		resetRuntimeAuthCachesForTests();
+		const fresh = getRuntimeAuthService(env, fakeDb);
+		expect(fresh).not.toBe(first);
+		resetRuntimeAuthCachesForTests();
 	});
 });
 

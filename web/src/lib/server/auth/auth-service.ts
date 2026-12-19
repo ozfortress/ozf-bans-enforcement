@@ -1,4 +1,4 @@
-import { and, eq, isNull, ne } from 'drizzle-orm';
+import { and, eq, gt, isNull, ne } from 'drizzle-orm';
 import { defaultClock, writeAudit, type Actor, type AuditSink, type Clock } from '../audit';
 import type { AppDatabase } from '../database';
 import { admins, passwordResetTokens, sessions } from '../db/schema';
@@ -650,6 +650,33 @@ export class AuthService {
 
 		const passwordHash = await hashPassword(input.newPassword);
 		await this.db.transaction(async (tx) => {
+			// Atomic single-use claim: only one concurrent request can flip
+			// used_at from NULL; the loser's UPDATE affects 0 rows and rolls back
+			// before touching the admin password or sessions.
+			const [claim] = await tx
+				.update(passwordResetTokens)
+				.set({ usedAt: now })
+				.where(
+					and(
+						eq(passwordResetTokens.id, row.id),
+						isNull(passwordResetTokens.usedAt),
+						gt(passwordResetTokens.expiresAt, now)
+					)
+				);
+			if (Number(claim.affectedRows ?? 0) !== 1) {
+				throw fail('auth.reset_token_invalid', 'Password reset link is invalid', 400);
+			}
+
+			await tx
+				.update(passwordResetTokens)
+				.set({ usedAt: now })
+				.where(
+					and(
+						eq(passwordResetTokens.adminId, admin.id),
+						ne(passwordResetTokens.id, row.id),
+						isNull(passwordResetTokens.usedAt)
+					)
+				);
 			await tx
 				.update(admins)
 				.set({
@@ -660,16 +687,6 @@ export class AuthService {
 					updatedAt: now
 				})
 				.where(eq(admins.id, admin.id));
-			await tx
-				.update(passwordResetTokens)
-				.set({ usedAt: now })
-				.where(
-					and(eq(passwordResetTokens.adminId, admin.id), ne(passwordResetTokens.id, row.id))
-				);
-			await tx
-				.update(passwordResetTokens)
-				.set({ usedAt: now })
-				.where(eq(passwordResetTokens.id, row.id));
 			await tx.delete(sessions).where(eq(sessions.adminId, admin.id));
 		});
 

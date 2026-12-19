@@ -751,6 +751,66 @@ describe.skipIf(!servicesEnabled)('auth, sessions, Steam OpenID, CSRF and accoun
 		expect(JSON.stringify(mailFailedAudit)).not.toContain('synthetic-auth-reset@example.test');
 	});
 
+	it('claims a password-reset token atomically so only one concurrent consumer succeeds', async () => {
+		const adminId = await insertAdmin({
+			username: 'synthetic_auth_concurrent_reset',
+			email: 'synthetic-auth-concurrent-reset@example.test'
+		});
+		const { mailer, sent } = makeMailer();
+		const auth = makeService({ mail: mailer });
+		await auth.requestPasswordReset({ email: 'synthetic-auth-concurrent-reset@example.test' });
+		expect(sent).toHaveLength(1);
+
+		// Use two independent DB connections so both transactions really race at MariaDB.
+		const connection2 = await mysql.createConnection({
+			host: '127.0.0.1',
+			port: TEST_SERVICE_PORTS.mariadb,
+			user: 'ozf_test',
+			password: 'ozf_test_password',
+			database: 'ozf_bans_test',
+			timezone: 'Z'
+		});
+		await connection2.query("SET time_zone = '+00:00'");
+		const db2 = drizzle({ client: connection2 });
+		const auth2 = new AuthService(db2, {
+			clock,
+			env: { PUBLIC_BASE_URL: 'https://bans.example.test' }
+		});
+
+		try {
+			const [first, second] = await Promise.allSettled([
+				auth.consumePasswordReset({
+					token: sent[0].token,
+					newPassword: 'concurrent-reset-password-a'
+				}),
+				auth2.consumePasswordReset({
+					token: sent[0].token,
+					newPassword: 'concurrent-reset-password-b'
+				})
+			]);
+			const fulfilled = [first, second].filter((result) => result.status === 'fulfilled');
+			const rejected = [first, second].filter(
+				(result): result is PromiseRejectedResult => result.status === 'rejected'
+			);
+			expect(fulfilled).toHaveLength(1);
+			expect(rejected).toHaveLength(1);
+			expect(rejected[0].reason).toBeInstanceOf(ConfigError);
+			expect((rejected[0].reason as ConfigError).code).toBe('auth.reset_token_invalid');
+			expect((rejected[0].reason as ConfigError).status).toBe(400);
+
+			const [admin] = await db.select().from(admins).where(eq(admins.id, adminId));
+			const [passwordA, passwordB] = await Promise.all([
+				verifyPassword('concurrent-reset-password-a', admin.passwordHash),
+				verifyPassword('concurrent-reset-password-b', admin.passwordHash)
+			]);
+			expect([passwordA, passwordB].filter(Boolean)).toHaveLength(1);
+			const [tokenRow] = await db.select().from(passwordResetTokens);
+			expect(tokenRow.usedAt).not.toBeNull();
+		} finally {
+			await connection2.end();
+		}
+	});
+
 	it('unions direct and group capabilities from the database and denies missing capabilities', async () => {
 		const adminId = await insertAdmin({
 			username: 'synthetic_auth_groups',

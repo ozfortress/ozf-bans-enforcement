@@ -4,6 +4,7 @@ import {
 	getAuthRuntimeConfig,
 	getClientIp,
 	getRuntimeAuthService,
+	setRetryAfterHeader,
 	verifyFormSubmission
 } from '../../lib/server/auth/http';
 import { GENERIC_PASSWORD_RESET_MESSAGE } from '../../lib/server/auth/auth-service';
@@ -40,6 +41,7 @@ export const actions: Actions = {
 			return { success: result.message, action: 'request' as const };
 		} catch (error) {
 			if (error instanceof ConfigError) {
+				setRetryAfterHeader(event, error);
 				return fail(error.status, { error: error.message, code: error.code, action: 'request' as const });
 			}
 			throw error;

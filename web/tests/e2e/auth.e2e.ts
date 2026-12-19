@@ -1,4 +1,6 @@
+import { randomBytes } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
+import bcrypt from 'bcryptjs';
 import {
 	E2E_ACCOUNTS,
 	E2E_NEW_EMAIL,
@@ -6,9 +8,16 @@ import {
 } from './e2e-config';
 import {
 	countE2eSessions,
+	createE2eResetToken,
 	getE2eAdminState,
 	resetE2eAccounts
 } from './db';
+import {
+	createHttpProbe,
+	encodeForm,
+	extractCsrfCookie,
+	extractCsrfToken
+} from './http-probe';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -204,4 +213,144 @@ test('bad CSRF/origin form posts and forged session cookies are rejected without
 	await page.goto('/account');
 	await expect(page).toHaveURL(/\/login\?redirect=/);
 	await expect(page.getByTestId('account-username')).toHaveCount(0);
+});
+
+test('concurrent password-reset posts allow exactly one success', async ({ baseURL }) => {
+	const base = baseURL ?? 'http://127.0.0.1:4173';
+	const owner = E2E_ACCOUNTS.owner;
+	const rawToken = `synthetic-e2e-reset-${randomBytes(16).toString('hex')}`;
+	await createE2eResetToken('owner', rawToken);
+
+	const probe = createHttpProbe(base);
+	const pageResponse = await probe.request({
+		path: `/lost-password?token=${encodeURIComponent(rawToken)}`,
+		localAddress: '127.0.0.1'
+	});
+	expect(pageResponse.status).toBe(200);
+	const csrfCookie = extractCsrfCookie(pageResponse.setCookies);
+	const csrfToken = extractCsrfToken(pageResponse.body);
+	expect(csrfCookie).toBeTruthy();
+	expect(csrfToken).toBeTruthy();
+
+	const submitReset = (newPassword: string) =>
+		probe.request({
+			path: '/lost-password?/reset',
+			method: 'POST',
+			localAddress: '127.0.0.1',
+			headers: {
+				'content-type': 'application/x-www-form-urlencoded',
+				origin: base,
+				cookie: csrfCookie!
+			},
+			body: encodeForm({
+				token: rawToken,
+				new_password: newPassword,
+				confirm_password: newPassword,
+				csrf_token: csrfToken!
+			})
+		});
+
+	const passwordA = 'e2e-concurrent-reset-password-a';
+	const passwordB = 'e2e-concurrent-reset-password-b';
+	const [first, second] = await Promise.all([submitReset(passwordA), submitReset(passwordB)]);
+	const statuses = [first.status, second.status].sort((a, b) => a - b);
+	expect(statuses).toEqual([303, 400]);
+	const loser = first.status === 400 ? first : second;
+	expect(loser.body).toContain('auth.reset_token_invalid');
+	const winner = first.status === 303 ? first : second;
+	expect(winner.headers.location).toContain('/login?notice=password_reset');
+
+	const state = await getE2eAdminState('owner');
+	expect(state?.passwordHash).toBeTruthy();
+	const [matchesA, matchesB, matchesOld] = await Promise.all([
+		bcrypt.compare(passwordA, state!.passwordHash),
+		bcrypt.compare(passwordB, state!.passwordHash),
+		bcrypt.compare(owner.password, state!.passwordHash)
+	]);
+	expect([matchesA, matchesB].filter(Boolean)).toHaveLength(1);
+	expect(matchesOld).toBe(false);
+	expect(await countE2eSessions('owner')).toBe(0);
+});
+
+test('login rate limiting persists per client IP, ignores forged XFF, and leaves other IPs unaffected', async ({
+	baseURL
+}) => {
+	const base = baseURL ?? 'http://127.0.0.1:4173';
+	const probe = createHttpProbe(base);
+	// A unique loopback source address keeps this test isolated from the
+	// 127.0.0.1 bucket used by the interactive browser flows above.
+	const sourceIp = `127.0.0.${10 + Math.floor(Math.random() * 200)}`;
+
+	const init = await probe.request({ path: '/login', localAddress: sourceIp });
+	expect(init.status).toBe(200);
+	const csrfCookie = extractCsrfCookie(init.setCookies);
+	const csrfToken = extractCsrfToken(init.body);
+	expect(csrfCookie).toBeTruthy();
+	expect(csrfToken).toBeTruthy();
+
+	const postLogin = (extraHeaders: Record<string, string> = {}) =>
+		probe.request({
+			path: '/login',
+			method: 'POST',
+			localAddress: sourceIp,
+			headers: {
+				'content-type': 'application/x-www-form-urlencoded',
+				origin: base,
+				cookie: csrfCookie!,
+				...extraHeaders
+			},
+			body: encodeForm({
+				username: 'e2e_missing_account',
+				password: 'wrong-password',
+				csrf_token: csrfToken!
+			})
+		});
+
+	for (let attempt = 1; attempt <= 30; attempt += 1) {
+		const response = await postLogin();
+		expect(response.status, `attempt ${attempt}`).toBe(401);
+		expect(response.body).toContain('Invalid username or password');
+	}
+
+	const limited = await postLogin({ 'x-forwarded-for': '203.0.113.77' });
+	expect(limited.status).toBe(429);
+	expect(limited.body).toContain('auth.rate_limited');
+	const retryAfter = Number(limited.headers['retry-after']);
+	expect(Number.isFinite(retryAfter)).toBe(true);
+	expect(retryAfter).toBeGreaterThan(0);
+	expect(retryAfter).toBeLessThanOrEqual(300);
+	expect(limited.setCookies.join(';')).not.toContain('ozf_session=');
+
+	// A different forged X-Forwarded-For value must not reset the bucket.
+	const stillLimited = await postLogin({ 'x-forwarded-for': '198.51.100.99' });
+	expect(stillLimited.status).toBe(429);
+	const stillLimited2 = await postLogin({ 'x-forwarded-for': '192.0.2.200' });
+	expect(stillLimited2.status).toBe(429);
+
+	// A different real client IP (loopback source 127.0.0.1) is unaffected.
+	const otherInit = await probe.request({ path: '/login', localAddress: '127.0.0.1' });
+	expect(otherInit.status).toBe(200);
+	const otherCookie = extractCsrfCookie(otherInit.setCookies);
+	const otherToken = extractCsrfToken(otherInit.body);
+	expect(otherCookie).toBeTruthy();
+	expect(otherToken).toBeTruthy();
+	const owner = E2E_ACCOUNTS.owner;
+	const unaffected = await probe.request({
+		path: '/login',
+		method: 'POST',
+		localAddress: '127.0.0.1',
+		headers: {
+			'content-type': 'application/x-www-form-urlencoded',
+			origin: base,
+			cookie: otherCookie!
+		},
+		body: encodeForm({
+			username: owner.username,
+			password: owner.password,
+			csrf_token: otherToken!
+		})
+	});
+	expect(unaffected.status).toBe(303);
+	expect(unaffected.headers.location).toBe('/account');
+	expect(unaffected.setCookies.some((cookie) => cookie.startsWith('ozf_session='))).toBe(true);
 });

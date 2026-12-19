@@ -64,11 +64,58 @@ export function getAuthRuntimeConfig(env: RuntimeEnv = process.env): AuthRuntime
 	return { secret, allowedOrigins, secureCookies, baseUrl };
 }
 
+/**
+ * Process-global runtime AuthService cache. A new AuthService per request
+ * would also create a new in-memory rate limiter per request, making login
+ * and reset rate limits ineffective. The cache is keyed by the auth-relevant
+ * env config and scoped per database handle so tests with their own DB do
+ * not share state; tests can clear it with resetRuntimeAuthCachesForTests().
+ */
+let runtimeAuthServices = new WeakMap<AppDatabase, Map<string, AuthService>>();
+
+const RUNTIME_AUTH_ENV_KEYS = [
+	'ORIGIN',
+	'PUBLIC_BASE_URL',
+	'ALLOWED_ORIGINS',
+	'SESSION_SECRET',
+	'NODE_ENV',
+	'COOKIE_SECURE',
+	'STEAM_OPENID_ISSUER',
+	'STEAM_OPENID_LOGIN_URL',
+	'SITE_TITLE',
+	'SITE_TIMEZONE',
+	'SMTP_HOST',
+	'SMTP_PORT',
+	'SMTP_USER',
+	'SMTP_PASSWORD',
+	'SMTP_FROM',
+	'SMTP_FROM_NAME'
+] as const;
+
+function runtimeAuthServiceKey(env: RuntimeEnv): string {
+	return JSON.stringify(RUNTIME_AUTH_ENV_KEYS.map((key) => [key, env[key] ?? null]));
+}
+
+export function resetRuntimeAuthCachesForTests(): void {
+	runtimeAuthServices = new WeakMap<AppDatabase, Map<string, AuthService>>();
+}
+
 export function getRuntimeAuthService(
 	env: RuntimeEnv = process.env,
 	db: AppDatabase = getAppDatabase()
 ): AuthService {
-	return new AuthService(db, { env });
+	let services = runtimeAuthServices.get(db);
+	if (!services) {
+		services = new Map<string, AuthService>();
+		runtimeAuthServices.set(db, services);
+	}
+	const key = runtimeAuthServiceKey(env);
+	let service = services.get(key);
+	if (!service) {
+		service = new AuthService(db, { env });
+		services.set(key, service);
+	}
+	return service;
 }
 
 export interface SvelteCookiesLike {
@@ -96,6 +143,7 @@ export interface SvelteRequestEventLike {
 	request: Request;
 	url: URL;
 	platform?: unknown;
+	setHeaders?: (headers: Record<string, string>) => void;
 }
 
 export function sessionCookieOptions(
@@ -257,5 +305,21 @@ export function getClientIp(event: { getClientAddress?: () => string }): string 
 		return event.getClientAddress?.() ?? undefined;
 	} catch {
 		return undefined;
+	}
+}
+
+/** Attach Retry-After to 429/423 responses produced by typed auth errors. */
+export function setRetryAfterHeader(
+	event: Pick<SvelteRequestEventLike, 'setHeaders'>,
+	error: ConfigError
+): void {
+	const seconds = error.details?.retryAfterSeconds;
+	if (
+		typeof seconds === 'number' &&
+		Number.isFinite(seconds) &&
+		seconds > 0 &&
+		typeof event.setHeaders === 'function'
+	) {
+		event.setHeaders({ 'retry-after': String(Math.ceil(seconds)) });
 	}
 }

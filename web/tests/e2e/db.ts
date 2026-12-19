@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { inArray } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/mysql2';
@@ -57,6 +58,39 @@ export async function resetE2eAccounts(): Promise<void> {
 				updatedAt: now
 			});
 		}
+	} finally {
+		await connection.end();
+	}
+}
+
+export async function createE2eResetToken(account: AccountKey, token: string): Promise<number> {
+	const connection = await mysql.createConnection({
+		host: E2E_DB.host,
+		port: E2E_DB.port,
+		user: E2E_DB.user,
+		password: E2E_DB.password,
+		database: E2E_DB.database,
+		timezone: 'Z'
+	});
+	try {
+		await connection.query("SET time_zone = '+00:00'");
+		const db = drizzle({ client: connection });
+		const [admin] = await db
+			.select({ id: admins.id })
+			.from(admins)
+			.where(inArray(admins.username, [E2E_ACCOUNTS[account].username]))
+			.limit(1);
+		if (!admin) throw new Error('E2E account not found');
+		const now = new Date();
+		const tokenHash = createHash('sha256').update(token, 'utf8').digest('hex');
+		await db.insert(passwordResetTokens).values({
+			adminId: admin.id,
+			tokenHash,
+			expiresAt: new Date(now.getTime() + 60 * 60_000),
+			usedAt: null,
+			createdAt: now
+		});
+		return admin.id;
 	} finally {
 		await connection.end();
 	}

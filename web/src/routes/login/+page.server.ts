@@ -6,6 +6,7 @@ import {
 	getRuntimeAuthService,
 	readSessionToken,
 	safeRedirectTarget,
+	setRetryAfterHeader,
 	setSessionCookie,
 	verifyFormSubmission
 } from '../../lib/server/auth/http';
@@ -68,6 +69,7 @@ export const actions: Actions = {
 			throw redirect(303, redirectTarget);
 		} catch (error) {
 			if (error instanceof ConfigError) {
+				setRetryAfterHeader(event, error);
 				const message =
 					error.code === 'auth.locked'
 						? 'Too many failed attempts. Please try again later.'
