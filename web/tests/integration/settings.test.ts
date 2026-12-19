@@ -227,6 +227,76 @@ describe.skipIf(!servicesEnabled)('settings, reasons, and duration presets', () 
 		expect(await auditRows()).toHaveLength(0);
 	});
 
+	it('rejects malformed settings patches with typed errors and no writes', async () => {
+		const svc = service();
+		const malformed: Array<[unknown, string]> = [
+			[null, 'validation.invalid_input'],
+			[undefined, 'validation.invalid_input'],
+			[['site.title'], 'validation.invalid_input'],
+			['site.title=Hijacked', 'validation.invalid_input'],
+			[42, 'validation.invalid_input'],
+			[{ 'site.title': { nested: 'x' } }, 'validation.invalid_type'],
+			[{ 'config.enableprotest': ['true'] }, 'validation.invalid_boolean'],
+			[{ 'banlist.bansperpage': { value: 10 } }, 'validation.invalid_integer'],
+			[{ 'site.timezone': { zone: 'UTC' } }, 'validation.invalid_timezone']
+		];
+		for (const [patch, code] of malformed) {
+			const error = await expectConfigError(svc.update(OWNER, patch), code, 400);
+			expect(error.code).toBe(code);
+		}
+		expect((await svc.getAll())['site.title']).toBe('Ozfortress Bans');
+		expect((await svc.getAll())['config.enableprotest']).toBe(false);
+		expect((await svc.getAll())['banlist.bansperpage']).toBe(100);
+		expect(await auditRows()).toHaveLength(0);
+	});
+
+	it('denies and audits unauthorized malformed settings patches without raw TypeErrors', async () => {
+		const viewerId = await insertSyntheticAdmin('malformed_viewer', ['ban.view']);
+		const viewer: Actor = {
+			adminId: viewerId,
+			adminName: 'synthetic_cfg_malformed_viewer',
+			capabilities: ['ban.view']
+		};
+		const svc = service();
+		const cases: Array<{ patch: unknown; keys: string[] }> = [
+			{ patch: null, keys: [] },
+			{ patch: undefined, keys: [] },
+			{ patch: ['site.title'], keys: [] },
+			{ patch: 'site.title=Hijacked', keys: [] },
+			{ patch: { 'site.title': { nested: 'x' } }, keys: ['site.title'] }
+		];
+		for (const { patch } of cases) {
+			await expectConfigError(svc.update(viewer, patch), 'auth.forbidden', 403);
+		}
+		expect((await svc.getAll())['site.title']).toBe('Ozfortress Bans');
+
+		const audits = await auditRows();
+		expect(audits).toHaveLength(cases.length);
+		expect(audits.every((row) => row.action === 'settings.update.denied')).toBe(true);
+		expect(audits.every((row) => row.severity === 'security')).toBe(true);
+		expect(audits.every((row) => row.actorAdminId === viewerId)).toBe(true);
+		for (let index = 0; index < cases.length; index += 1) {
+			expect(audits[index].metadata).toMatchObject({
+				keys: cases[index].keys,
+				requiredCapability: 'settings.manage'
+			});
+		}
+		// The malformed payload never reaches audit metadata or messages.
+		expect(JSON.stringify(audits)).not.toContain('Hijacked');
+		expect(JSON.stringify(audits)).not.toContain('nested');
+
+		// An injected authorizer still runs before malformed-input validation.
+		const events: string[] = [];
+		const denied = service({
+			audit: (event) => {
+				events.push(event.action);
+			},
+			authorize: () => false
+		});
+		await expectConfigError(denied.update(OWNER, undefined), 'auth.forbidden', 403);
+		expect(events).toEqual(['settings.update.denied']);
+	});
+
 	it('validates reason labels and duration presets (blank, duplicate, zero/negative)', async () => {
 		await expectConfigError(
 			createBanReason(db, { label: '   ' }, ownerOptions()),

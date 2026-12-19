@@ -367,8 +367,14 @@ export class SettingsService {
 	 */
 	async update(
 		actor: Actor,
-		patch: Record<string, unknown>
+		patch: unknown
 	): Promise<AdminSettingEntry[]> {
+		const isRecord = patch !== null && typeof patch === 'object' && !Array.isArray(patch);
+		const patchKeys = isRecord ? Object.keys(patch as Record<string, unknown>) : [];
+
+		// Authorize first with guarded metadata so malformed input from an
+		// unauthorized actor is still denied and audited, and never throws a raw
+		// TypeError before the capability check.
 		await authorizeOrDeny(
 			this.db,
 			{
@@ -381,17 +387,18 @@ export class SettingsService {
 			'settings.update',
 			'setting',
 			null,
-			{ keys: Object.keys(patch) }
+			{ keys: patchKeys }
 		);
 
-		if (patch === null || typeof patch !== 'object' || Array.isArray(patch)) {
+		if (!isRecord) {
 			throw new ConfigError('validation.invalid_input', 'Settings patch must be an object', {
-				status: 400
+				status: 400,
+				details: { received: patch === null ? 'null' : Array.isArray(patch) ? 'array' : typeof patch }
 			});
 		}
 
 		const normalized = new Map<SettingKey, { definition: SettingDefinition; value: string }>();
-		for (const [inputKey, raw] of Object.entries(patch)) {
+		for (const [inputKey, raw] of Object.entries(patch as Record<string, unknown>)) {
 			const definition = getSettingDefinition(inputKey);
 			const value = normalizeSettingValue(definition, raw);
 			normalized.set(definition.key, { definition, value });
