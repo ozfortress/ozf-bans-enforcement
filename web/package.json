@@ -32,6 +32,7 @@
 		"db:check": "drizzle-kit check"
 	},
 	"dependencies": {
+		"bcryptjs": "^3.0.3",
 		"drizzle-orm": "^0.45.4",
 		"mysql2": "^3.27.0",
 		"zod": "^4.6.7"

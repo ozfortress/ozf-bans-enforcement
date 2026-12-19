@@ -1,0 +1,37 @@
+<script lang="ts">
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
+</script>
+
+<svelte:head>
+	<title>Admin | ozfortress bans</title>
+</svelte:head>
+
+<main class="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 px-6 py-12">
+	<header class="flex flex-wrap items-center justify-between gap-3">
+		<h1 class="text-3xl font-semibold tracking-tight">Admin</h1>
+		<nav class="flex items-center gap-3 text-sm">
+			<a href="/account" class="font-medium text-sky-700 underline" data-testid="account-link">Your account</a>
+		</nav>
+	</header>
+
+	<p class="text-sm text-slate-600" data-testid="admin-welcome">Signed in as {data.profile.username}.</p>
+
+	<ul class="flex flex-col gap-2 text-sm">
+		{#if data.menu.bans}
+			<li data-testid="menu-bans">Bans and comms</li>
+		{/if}
+		{#if data.menu.admins}
+			<li data-testid="menu-admins">Admins</li>
+		{/if}
+		{#if data.menu.settings}
+			<li data-testid="menu-settings">Settings</li>
+		{/if}
+		{#if data.menu.owner}
+			<li data-testid="menu-owner">
+				<a href="/admin/owner" class="font-medium text-sky-700 underline">Owner tools</a>
+			</li>
+		{/if}
+	</ul>
+</main>
