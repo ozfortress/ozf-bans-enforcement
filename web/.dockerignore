@@ -1,0 +1,12 @@
+node_modules
+.svelte-kit
+build
+.output
+coverage
+test-results
+playwright-report
+blob-report
+.env
+.env.*
+!.env.example
+*.log

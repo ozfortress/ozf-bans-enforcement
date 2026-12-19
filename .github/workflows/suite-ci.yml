@@ -1,0 +1,48 @@
+name: Suite CI (baseline placeholder)
+
+on:
+  push:
+    branches:
+      - rewrite/ozf-bans-suite
+      - ulw/ozf-bans-suite-w0
+    paths:
+      - 'web/**'
+      - 'docs/**'
+      - 'scripts/**'
+      - '.github/workflows/suite-ci.yml'
+      - '.nvmrc'
+  pull_request:
+    paths:
+      - 'web/**'
+      - 'docs/**'
+      - 'scripts/**'
+      - '.github/workflows/suite-ci.yml'
+      - '.nvmrc'
+
+permissions:
+  contents: read
+
+jobs:
+  web-baseline:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Enable pinned pnpm
+        run: corepack enable
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm check
+
+      - name: Unit tests
+        run: pnpm test:unit

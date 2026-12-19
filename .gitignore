@@ -1,1 +1,53 @@
-.vscode
+# Dependencies and build output
+node_modules/
+.pnpm-store/
+.svelte-kit/
+web/.svelte-kit/
+web/build/
+web/.output/
+build/
+dist/
+.vercel/
+.netlify/
+.wrangler/
+.cloudflare/
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# SQL dumps, real database files, and legacy source imports
+*.sql
+dump.sql
+sourcebans-pp/
+# Future synthetic migration fixture explicitly allowed
+!web/tests/fixtures/legacy-sample.sql
+
+# Uploads and runtime data
+uploads/
+web/uploads/
+web/data/uploads/
+data/uploads/
+*.dem
+
+# Test and tooling artifacts
+coverage/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+.vitest/
+*.tsbuildinfo
+vite.config.js.timestamp-*
+vite.config.ts.timestamp-*
+*.log
+
+# Planning and local agent state
+.omo/
+
+# Editors and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

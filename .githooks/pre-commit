@@ -1,0 +1,5 @@
+#!/bin/sh
+# Pre-commit guard: blocks dump.sql, real *.sql, env files, uploads, test artifacts, and .omo/.
+set -eu
+root=$(git rev-parse --show-toplevel)
+exec sh "$root/scripts/guard-forbidden-files.sh"
