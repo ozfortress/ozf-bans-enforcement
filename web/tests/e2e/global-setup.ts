@@ -2,9 +2,11 @@ import { fileURLToPath } from 'node:url';
 import { drizzle } from 'drizzle-orm/mysql2';
 import { migrate } from 'drizzle-orm/mysql2/migrator';
 import mysql from 'mysql2/promise';
-import { E2E_DB } from './e2e-config';
+import { rmSync } from 'node:fs';
+import { E2E_DB, E2E_UPLOAD_DIR } from './e2e-config';
 
 export default async function globalSetup(): Promise<void> {
+	rmSync(E2E_UPLOAD_DIR, { recursive: true, force: true });
 	const connection = await mysql.createConnection({
 		host: E2E_DB.host,
 		port: E2E_DB.port,
