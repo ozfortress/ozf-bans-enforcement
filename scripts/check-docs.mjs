@@ -5,6 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { validatePluginDocs } from "./check-plugin-migration.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, "..");
@@ -49,6 +50,10 @@ try {
 const parity = readRequired("sourcebans-parity.md");
 const migration = readRequired("data-migration.md");
 const privacy = readRequired("privacy.md");
+const pluginMigration = readRequired("plugin-migration.md");
+const pluginAnnouncement = readRequired("plugin-v3-release-announcement.md");
+const readmePath = path.join(repoRoot, "README.md");
+const readme = fs.existsSync(readmePath) ? fs.readFileSync(readmePath, "utf8") : "";
 
 function splitRow(line) {
   let text = line.trim();
@@ -381,6 +386,7 @@ for (const topic of [
   "logs",
   "backups",
   "email",
+  "mail outbox",
   "notes",
   "ip addresses",
   "password hash",
@@ -391,6 +397,15 @@ for (const topic of [
   if (!privacy.toLowerCase().includes(topic)) {
     fail(`privacy.md: missing required topic "${topic}"`);
   }
+}
+
+// ---------- plugin migration and operator communication ----------
+for (const error of validatePluginDocs({
+  migration: pluginMigration,
+  announcement: pluginAnnouncement,
+  readme,
+})) {
+  fail(error);
 }
 
 // ---------- secret and PII scan ----------
@@ -409,6 +424,8 @@ for (const [docName, text] of [
   ["sourcebans-parity.md", parity],
   ["data-migration.md", migration],
   ["privacy.md", privacy],
+  ["plugin-migration.md", pluginMigration],
+  ["plugin-v3-release-announcement.md", pluginAnnouncement],
   ["coverage-index.json", indexText],
 ]) {
   for (const [label, pattern] of forbiddenPatterns) {

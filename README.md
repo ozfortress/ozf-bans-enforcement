@@ -10,7 +10,9 @@ This SourceMod plugin for Team Fortress 2 is intended for server providers partn
 > Install v3.0.0 on every enforcement server before the cutoff. The cutoff
 > date (set by the ozfortress owners), operator checklist, verification steps,
 > and rollback notes are published in
-> [docs/plugin-migration.md](docs/plugin-migration.md).
+> [docs/plugin-migration.md](docs/plugin-migration.md). A shareable summary
+> sits in
+> [docs/plugin-v3-release-announcement.md](docs/plugin-v3-release-announcement.md).
 
 ## Requirements
 
@@ -104,7 +106,9 @@ an API outage never turns into erroneous kicks or mutes.
   [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 - v3.0.0 is not compatible with the v2 MySQL configuration; upgrade servers
   before the hard cutoff described in
-  [docs/plugin-migration.md](docs/plugin-migration.md).
+  [docs/plugin-migration.md](docs/plugin-migration.md). A short operator
+  announcement for release channels is in
+  [docs/plugin-v3-release-announcement.md](docs/plugin-v3-release-announcement.md).
 
 ## Building from source
 
