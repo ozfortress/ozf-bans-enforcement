@@ -1,6 +1,8 @@
 import { ConfigError } from '../errors';
 import { getAppDatabase } from '../db/client';
 import type { AppDatabase } from '../database';
+import { createAuthMailer } from '../mail/auth-mailer';
+import { getRuntimeMailService, resetRuntimeMailServicesForTests } from '../mail/runtime';
 import { AuthService } from './auth-service';
 import {
 	CSRF_COOKIE_NAME,
@@ -98,6 +100,7 @@ function runtimeAuthServiceKey(env: RuntimeEnv): string {
 
 export function resetRuntimeAuthCachesForTests(): void {
 	runtimeAuthServices = new WeakMap<AppDatabase, Map<string, AuthService>>();
+	resetRuntimeMailServicesForTests();
 }
 
 export function getRuntimeAuthService(
@@ -112,7 +115,8 @@ export function getRuntimeAuthService(
 	const key = runtimeAuthServiceKey(env);
 	let service = services.get(key);
 	if (!service) {
-		service = new AuthService(db, { env });
+		const mail = createAuthMailer(getRuntimeMailService(env, db));
+		service = new AuthService(db, { env, mail });
 		services.set(key, service);
 	}
 	return service;

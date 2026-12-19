@@ -39,6 +39,10 @@
 				Reset password
 			</button>
 		</form>
+	{:else if !data.smtpConfigured}
+		<p class="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="status" data-testid="lost-password-mail-disabled">
+			Password reset email is currently unavailable. Please contact an administrator.
+		</p>
 	{:else}
 		<form method="POST" action="?/request" class="flex flex-col gap-4" data-testid="lost-password-form">
 			<input type="hidden" name="csrf_token" value={data.csrfToken} />

@@ -8,6 +8,7 @@ import {
 	verifyFormSubmission
 } from '../../lib/server/auth/http';
 import { GENERIC_PASSWORD_RESET_MESSAGE } from '../../lib/server/auth/auth-service';
+import { getRuntimeMailService } from '../../lib/server/mail/runtime';
 import { ConfigError } from '../../lib/server/errors';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -16,9 +17,16 @@ export const load: PageServerLoad = async ({ cookies, url }) => {
 	const auth = getRuntimeAuthService();
 	const settings = await auth.getAuthSettings();
 	const csrfToken = ensureCsrfCookie(cookies, runtime);
+	let smtpConfigured = false;
+	try {
+		smtpConfigured = (await getRuntimeMailService(process.env).getStatus()).configured;
+	} catch {
+		smtpConfigured = false;
+	}
 	return {
 		csrfToken,
 		normalLogin: settings.normalLogin,
+		smtpConfigured,
 		token: url.searchParams.get('token') ?? '',
 		error: url.searchParams.get('error')
 	};

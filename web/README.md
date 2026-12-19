@@ -63,3 +63,31 @@ JSON reconciliation report with source counts, imported counts, archive
 counts, legacy-to-new ID maps, and anomaly entries. It never prints row values,
 emails, hashes, IPs, tokens, or database URLs, and it never queues Discord
 webhooks.
+
+## Mail
+
+`src/lib/server/mail/` implements SMTP mail through `nodemailer`. Settings
+come from the `smtp.*` / `config.mail.*` settings with the
+`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, and
+`SMTP_FROM_NAME` environment overrides. A non-empty host enables mail; when it
+is blank, the lost-password page shows a clear disabled state, test email
+returns `mail.smtp_not_configured`, and staff notifications are skipped with an
+audit row.
+
+- Lost-password requests always return the same generic message. When SMTP is
+  configured, a single-use expiring link is sent through the T6 `AuthMailer`
+  hook and the lost-password page still accepts a valid reset token.
+- `MailService.sendTestEmail()` sends the admin test message (requires
+  `settings.manage`; `sendTestEmail` actions are audited without recipient
+  addresses or credentials).
+- `notifySubmissionCreated()` notifies active admins who are owners, hold
+  `submission.manage`, or hold `notify.submissions`. `notifyProtestCreated()`
+  notifies admins holding both `protest.manage` and `notify.protests`, and
+  respects `protest.emailonlyinvolved`. Call these after the creating
+  transaction commits; they enqueue one message per recipient on the
+  in-process retry queue (clock-driven exponential backoff, dead-letter audit
+  after max attempts) and never throw into the caller.
+- Logs are structured and redacted: event, mail kind, attempt counts, and
+  allowlisted SMTP error tokens only. Recipients, tokens, bodies, credentials,
+  and raw SMTP responses are never logged.
+
