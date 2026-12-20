@@ -14,7 +14,7 @@ ENV PORT=3000
 ENV HOST=0.0.0.0
 ENV MIGRATIONS_DIR=/app/drizzle
 ENV UPLOAD_DIR=/app/data/uploads
-RUN corepack enable && mkdir -p /app/data/uploads && chown -R node:node /app
+RUN corepack enable && apt-get update && apt-get install -y --no-install-recommends curl ca-certificates && rm -rf /var/lib/apt/lists/* && mkdir -p /app/data/uploads && chown -R node:node /app
 COPY --from=build /app/package.json /app/pnpm-lock.yaml /app/pnpm-workspace.yaml ./
 RUN pnpm install --prod --frozen-lockfile
 COPY --from=build /app/build ./build
