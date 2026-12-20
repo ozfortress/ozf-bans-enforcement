@@ -1,0 +1,69 @@
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+	import BrandMark from '#lib/components/BrandMark.svelte';
+
+	type PublicSection = 'home' | 'bans' | 'api' | 'login' | 'recovery' | 'logout';
+
+	interface Props {
+		active?: PublicSection;
+		children: Snippet;
+	}
+
+	let { active = 'home', children }: Props = $props();
+</script>
+
+<div class="public-shell">
+	<header class="site-header">
+		<div class="site-header-inner">
+			<a href="/" class="brand-lockup" aria-label="ozfortress bans home">
+				<BrandMark size={32} />
+				<span class="brand-copy">
+					<span class="brand-name">ozfortress</span>
+					<span class="brand-sub">bans</span>
+				</span>
+			</a>
+			<nav class="site-nav" aria-label="Public navigation">
+				<a
+					href="/bans"
+					class:active={active === 'bans'}
+					aria-current={active === 'bans' ? 'page' : undefined}
+					data-testid="public-nav-bans"
+				>
+					Ban list
+				</a>
+				<a
+					href="/api"
+					class:active={active === 'api'}
+					aria-current={active === 'api' ? 'page' : undefined}
+					data-testid="public-nav-api"
+				>
+					API
+				</a>
+				<a
+					href="/login"
+					class="site-nav-staff"
+					class:active={active === 'login'}
+					aria-current={active === 'login' ? 'page' : undefined}
+					data-testid="public-nav-staff"
+				>
+					Staff login
+				</a>
+			</nav>
+		</div>
+	</header>
+
+	<main class="site-main">
+		{@render children()}
+	</main>
+
+	<footer class="site-footer">
+		<div class="site-footer-inner">
+			<span>Ozfortress bans</span>
+			<span class="site-footer-links">
+				<a href="/bans">Ban list</a>
+				<a href="/api">API</a>
+				<a href="/login">Staff login</a>
+			</span>
+		</div>
+	</footer>
+</div>

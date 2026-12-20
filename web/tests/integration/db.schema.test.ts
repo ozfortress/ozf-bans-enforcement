@@ -1,5 +1,8 @@
+import { drizzle } from 'drizzle-orm/mysql2';
 import mysql from 'mysql2/promise';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { seedDefaultBanReasonsAndPresets } from '../../src/lib/server/reasons/seed';
+import { seedDefaultSettings } from '../../src/lib/server/settings/service';
 import { TEST_SERVICE_PORTS } from '../helpers/fixture';
 
 const servicesEnabled = process.env.TEST_SERVICES === '1';
@@ -184,6 +187,12 @@ describe.skipIf(!servicesEnabled)('clean schema constraints (MariaDB 11)', () =>
 	});
 
 	it('seeds default settings, eight reasons, and seven duration presets', async () => {
+		await connection.query('DELETE FROM ban_reasons');
+		await connection.query('DELETE FROM duration_presets');
+		await connection.query('DELETE FROM settings');
+		const seedDb = drizzle({ client: connection });
+		await seedDefaultSettings(seedDb);
+		await seedDefaultBanReasonsAndPresets(seedDb);
 		const [settings] = await connection.query<mysql.RowDataPacket[]>(
 			`SELECT \`key\`, value FROM settings WHERE \`key\` IN ('site.title', 'site.timezone', 'config.enablepubliccomments', 'config.enableprotest')`
 		);

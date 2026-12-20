@@ -177,3 +177,20 @@ Strategy: **borders + tonal layering**, with one soft card shadow for raised pan
 - **Detect lint:** source pass reports one advisory — `codex-grid-background` on `.public-frame`. Accepted: the two-axis grid is the match-control mat backdrop, applied only to public/auth pages and never behind dense admin tables; it is a deliberate identity carrier, not decoration on content surfaces. Rendered detect CLI could not launch `Bun.WebView` on this Windows host; equivalent rendered checks are covered by the Playwright matrix and probes above.
 - **Gap ledger:** G1-G10 closed by the after captures and probes above; no outstanding accessibility or layout defects recorded.
 - **Font licenses:** bundled OFL texts live beside the woff2 files in `web/static/fonts/` and are referenced in `THIRD-PARTY-NOTICES.md`.
+
+
+## 11. Quiet Public Surfaces & API Promotion (2026-12-20 revision)
+
+This revision supersedes the promotional landing/auth descriptions in §1 and §5.
+
+- **Tone:** removed the oversized landing hero, slogan board, split dark auth stage, and feature-card advertising feel. Public pages use plain warm canvas, a compact shared header/footer, modest condensed page titles (`clamp(2rem, 4vw, 2.5rem)`), factual copy, and one primary action per block. Staff page titles were reduced to `clamp(1.9rem, 3.4vw, 2.35rem)`, section titles to `1.35rem`, the rail narrowed to 248px, and dashboard module tiles replaced with compact one-line workspace links.
+- **Public shell:** `PublicShell.svelte` renders brand lockup, `Ban list`, `API`, and `Staff login` navigation, `<main class="site-main">`, and a quiet utility footer on `/`, `/bans`, `/api`, `/login`, `/lost-password`, and `/logout`. Public nav has a tonal active state; no marketing panel is used.
+- **Public API promotion:** `/` features the `GET /api/v1/bans/check` endpoint, query selectors, and a primary `API documentation` link. `/api` is anonymous and documents the frozen v1 contract, accepted `steamid`/`ip` forms, synthetic request/response examples, rate limit and cache values from effective settings, stable errors, `/openapi.json`, and plugin use. `public.e2e.ts` asserts anonymous access and endpoint visibility.
+- **Public ban list:** `/bans` renders active bans only (removed/expired excluded) with search by player name, SteamID, or reason, 25-row pagination, and columns Ban, Player, Target, Reason, Banned, Ends. `PublicBanRow` contains only an allowlisted DTO; moderator columns, admin IP, player IP, removal metadata, and stored IP data are never selected into page/hydration data. IP-target rows show `IP withheld`; IPv4/IPv6 literals embedded in player names or reasons are replaced with `[IP withheld]`; valid IP-address searches intentionally return no matches. E2E covers HTML/hydration leak checks, active-only filtering, redaction, IP search rejection, and API page promotion.
+- **Evidence:** `web/tests/unit/public-bans.test.ts` covers redaction and identifier preservation; `web/tests/e2e/public.e2e.ts` covers anonymous routes, active filtering, privacy, IP search, and API docs.
+
+| ID | Screen / state | Gap | Rule | Fix | Proof |
+|---|---|---|---|---|---|
+| G11 | Public discovery | No public ban list or API docs page; only JSON endpoint existed | U1, U4 | Add `/bans`, `/api`, shared PublicShell nav, home API promotion | `public.e2e.ts`; live `/bans` and `/api` 200 |
+| G12 | Public privacy | Public ban data could leak admin/IP details and IP searches acted as an oracle | L2, F6 | DTO allowlist, no admin/IP columns, IP-literal redaction in text, `IP withheld` target, IP search rejection | Unit redaction tests, E2E HTML/hydration leak assertions |
+| G13 | Promo tone | Oversized hero, split campaign auth stage, large dashboard promo cards | U1, U3, A1 | Compact public header/footer, plain auth cards, smaller title scale, compact workspace links | Fresh light/dark 1440/390 captures |

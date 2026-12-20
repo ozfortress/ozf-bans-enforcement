@@ -1,6 +1,6 @@
 # Deployment
 
-The Ozfortress Bans suite is a staff-only SvelteKit monolith with a public ban-check API for the enforcement plugin. It runs as one Node 24 container on Coolify server `sterling` in project **Sourcebans**, environment **production**.
+The Ozfortress Bans suite is a SvelteKit monolith with a staff moderation panel, an anonymous active-ban list at `/bans`, API documentation at `/api`, and a public ban-check API for the enforcement plugin. It runs as one Node 24 container on Coolify server `sterling` in project **Sourcebans**, environment **production**.
 
 ## Runtime
 
@@ -49,7 +49,7 @@ The database is a fixed snapshot taken from `dump.sql`; legacy writes are not ex
 5. Confirm `/healthz`, `/readyz`, and import counts in `migration_runs`.
 6. Remove `RUN_LEGACY_IMPORT`, `LEGACY_DUMP_PATH`, and `BOOTSTRAP_ADMIN_*`; delete the temporary dump file storage; redeploy/restart so the container no longer mounts the dump.
 
-Public submissions, appeals/protests, public comments, public ban-list pages, and evidence uploads/downloads are intentionally not exposed. There is no upload volume or `UPLOAD_DIR` setting. The root page and admin routes are staff-only; the only public route is the API under `/api/v1`.
+The public site exposes `/`, `/bans`, `/api`, `/openapi.json`, and the staff login/recovery pages. `/bans` lists active bans only and withholds moderator identities and every IP detail (IP-target rows show `IP withheld`, IP literals in displayed text are redacted, and IP searches return no matches). Public submissions, appeals/protests, public comments, and evidence uploads/downloads are intentionally not exposed. There is no upload volume or `UPLOAD_DIR` setting; `/admin` and `/account` require staff login and the JSON API lives under `/api/v1`.
 
 ## Verification checklist
 
@@ -58,6 +58,7 @@ Public submissions, appeals/protests, public comments, public ban-list pages, an
 - `GET /api/v1/bans/check?steamid=...` returns the documented JSON contract with `X-Cache` and rate-limit headers; invalid queries return 400; Redis outage falls back to MariaDB.
 - Staff login works for the bootstrap/imported owner and redirects to the staff account page.
 - `/admin/reasons`, `/admin/settings`, `/admin/discord`, `/admin/bans`, `/admin/comms` load for an owner; anonymous requests redirect to login; unauthorized staff get 403.
+- Anonymous `/bans` returns 200 with active rows only, `IP withheld` for IP-target bans, no moderator identity or IP in the HTML/hydration data; `/api` renders the anonymous API documentation; `/openapi.json` returns the OpenAPI 3.1 document.
 - Creating a ban from a preset and from an explicit end date works; staff changes are visible in the audit log.
 - The production container runs as UID 1000 and has no dump, `.env`, or build secrets baked into the image.
 

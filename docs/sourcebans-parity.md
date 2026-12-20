@@ -14,7 +14,7 @@ Coverage is checked by `node scripts/check-docs.mjs` (or `pnpm check:docs` at th
 
 ## Scope boundary
 
-**2026-12-20 deployment scope:** this delivery is a staff-only panel with a public ban-check API. Public ban/comms browse pages, public submissions, appeals/protests, public comments, and required SMTP features were dropped by the owner for this deployment. Rows below retain the broader parity analysis; where a row says `implement` for one of those dropped public areas, the deployment scope above controls. The root page and all admin screens require staff login; only `/api/v1/*` is public.
+**2026-12-20 deployment scope (updated):** this delivery is a staff moderation panel with a public ban-check API, anonymous API documentation at `/api`, and an anonymous active-ban list at `/bans`. The public ban list withholds moderator identities and every IP detail by design. Public comms browse, public submissions, appeals/protests, public comments, and required SMTP features remain dropped by the owner. Rows below retain the broader parity analysis; where a row says `implement` for one of those dropped public areas, the deployment scope above controls. The root, `/bans`, and `/api` are public; `/account` and every `/admin` screen require staff login.
 
 Excluded per user: multi-mod administration (`sb_mods`, mod icons), RCON console and RCON-backed player commands, map previews and map image uploads, server registration, server list and status, server groups, server admin mapping, kickit, blockit, all server querying, and evidence/demo uploads, storage, download, and removal. The enforcement plugin subscribes to the public API without registration, so no server inventory exists in the new suite.
 
@@ -28,7 +28,7 @@ Disabled by import: public comments (`config.enablepubliccomments` = 0), protest
 | --- | --- | --- | --- | --- |
 | page.404.php | Unknown admin category and not-found routes | Not-found page inside the panel chrome | implement | Generic 404 without admin chrome leakage. |
 | page.admin.php | `?p=admin` landing | Admin landing cards derived from the caller's permissions | implement | Cards render only for included admin areas. Server and mod cards are dropped. |
-| page.banlist.php | `?p=banlist` | Public ban list with search, advanced search, state and server filters, pagination, detail drawer, and legacy unban/delete links | implement | Search, state filter, pagination, ban detail, player history, and comments flag are kept. Server filter is dropped. Admin unban and delete move to capability-checked admin flows. |
+| page.banlist.php | `?p=banlist` | Public ban list with search, advanced search, state and server filters, pagination, detail drawer, and legacy unban/delete links | implement | Replaced by `/bans`: active bans only, search by player name, SteamID, or reason, pagination, and no detail drawer or legacy actions. Moderator identities and IP details are always withheld; IP-target rows show `IP withheld`, free text has IP literals redacted, and IP searches return no matches. Server filter is dropped. |
 | page.commslist.php | `?p=commslist` | Public comms list with type and state filters, search, pagination, detail drawer, and legacy unmute/ungag/delete links | implement | Mute, gag, and silence labels are preserved. RCON calls behind legacy unmute/ungag are dropped; lifting a block is an audited app action. |
 | page.home.php | `?p=home` | Public dashboard with intro text, ban and comms counts, and recent server banlog tiles | implement | Shows ban, comms, admin, and recent activity stats from the new schema. No server tiles and no server queries. |
 | page.login.php | `?p=login` | Password login with remember-me and lockout, plus Steam OpenID login | implement | Password login verifies imported bcrypt `$2y$` hashes. Steam OpenID is optional and controlled by `config.enablesteamlogin`. Lockout counters and expiry match the baseline behaviour. |
@@ -188,8 +188,8 @@ The dump carries 35 `sb_settings` rows. The imported baseline also reads 7 insta
 | config.dateformat | Dump | implement | Display date format, applied in the site timezone. |
 | dash.intro.title | Dump | implement | Dashboard intro heading. |
 | banlist.bansperpage | Dump | implement | Rows per page for public and admin lists, clamped to a safe range. Imported value is 100. |
-| banlist.hideadminname | Dump | implement | Hides admin names on public pages and public API when enabled. Imported value is 0. |
-| banlist.hideplayerips | Dump | implement | Hides player IPs on public pages and public API when enabled. Imported value is 1. |
+| banlist.hideadminname | Dump | implement | Retained and configurable in staff settings; the public `/bans` list and public API always omit moderator identity regardless of this legacy flag. Imported value is 0. |
+| banlist.hideplayerips | Dump | implement | Retained and configurable in staff settings; `/bans` and the public API never expose IP details regardless of this legacy flag. Imported value is 1. |
 | banlist.nocountryfetch | Dump | implement | Disables live GeoIP lookup. Imported value is 1, so only the imported country value is displayed. |
 | dash.intro.text | Dump | implement | Dashboard intro body stored as Markdown and rendered with sanitized HTML. |
 | dash.lognopopup | Dump | archive-only | Legacy dashboard popup suppression. The new dashboard has no popups, so the preference isn't carried. |

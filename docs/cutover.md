@@ -2,7 +2,7 @@
 
 ## Current state
 
-- The new staff-only suite occupies the existing Coolify app at `https://bans.sterling.rsl.tf` in the `Sourcebans` project on `sterling`.
+- The new suite (staff panel, public `/bans` active list, and `/api` documentation/endpoint) occupies the existing Coolify app at `https://bans.sterling.rsl.tf` in the `Sourcebans` project on `sterling`.
 - `bans.rsl.tf` still points at the legacy box. **Do not move `bans.rsl.tf` until the owner approves the cutover.**
 - The legacy database `sourcebans` remains running and healthy as a frozen backup; its legacy application record was overridden in place, so do not treat it as a live rollback target without the saved pre-override config.
 - The legacy v2.0.3 plugin still polls MySQL. New v3 plugin builds target the public API and do not use MySQL.

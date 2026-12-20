@@ -1,6 +1,6 @@
 <script lang="ts">
-	import BrandMark from '#lib/components/BrandMark.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import PublicShell from '#lib/components/PublicShell.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -10,29 +10,12 @@
 	<title>Log in | ozfortress bans</title>
 </svelte:head>
 
-<main class="auth-page">
-	<section class="auth-stage" aria-label="ozfortress bans staff access">
-		<a href="/" class="brand-lockup" aria-label="ozfortress bans home">
-			<BrandMark size={40} />
-			<span class="brand-copy">
-				<span class="brand-name">ozfortress</span>
-				<span class="brand-sub">bans // control</span>
-			</span>
-		</a>
-		<div class="auth-stage-copy">
-			<p class="stage-headline">Match control for the ozfortress community.</p>
-			<p class="stage-note">
-				Bans, comms, staffing, and audit for authorised Ozfortress staff.
-			</p>
-		</div>
-		<p class="stage-foot">Staff access // ozfortress bans</p>
-	</section>
-
-	<section class="auth-form-side">
+<PublicShell active="login">
+	<div class="auth-wrap">
 		<div class="auth-card">
 			<header>
 				<h1 class="auth-title">Log in</h1>
-				<p class="auth-sub">Admin access for ozfortress bans.</p>
+				<p class="auth-sub">Staff access to the ozfortress bans panel.</p>
 			</header>
 
 			{#if form?.error}
@@ -116,5 +99,5 @@
 				<a href="/login">Admin → Admins</a>.
 			</p>
 		</div>
-	</section>
-</main>
+	</div>
+</PublicShell>

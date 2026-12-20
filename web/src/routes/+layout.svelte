@@ -193,7 +193,7 @@
 					<BrandMark size={38} />
 					<span class="brand-copy">
 						<span class="brand-name">ozfortress</span>
-						<span class="brand-sub">bans // control</span>
+						<span class="brand-sub">bans</span>
 					</span>
 				</a>
 				<button

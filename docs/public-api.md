@@ -9,8 +9,10 @@ registration are required.
 - OpenAPI 3.1 document: [`web/static/openapi.json`](../web/static/openapi.json),
   served at `/openapi.json`
 - Media type: `application/json; charset=utf-8`
-- Caching and rate limiting are operational layers outside this payload; they
-  do not change the JSON schema described here.
+- Public documentation page: `GET /api` (anonymous, explains this endpoint, limits, and response fields).
+- Public active ban list: `GET /bans` (active bans only; moderator identities and IP details are withheld).
+- Caching and rate limiting are operational layers outside this payload; they do
+  not change the JSON schema described here.
 
 ## Request
 

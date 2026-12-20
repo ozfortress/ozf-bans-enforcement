@@ -21,7 +21,7 @@
 
 ## Public API
 
-`GET /api/v1/bans/check?steamid=<Steam2|Steam3|Steam64>` or `?ip=<IPv4|IPv6>` is the only public endpoint. Review `docs/public-api.md` and `web/static/openapi.json` for the frozen contract. Rate limiting is per trusted client IP (600/min default) with `X-Cache`, `X-RateLimit-*`, JSON 429, and `Retry-After`. Redis keys use the `ozf:api:v1:check:*` prefix and are invalidated on moderation mutations.
+`GET /api/v1/bans/check?steamid=<Steam2|Steam3|Steam64>` or `?ip=<IPv4|IPv6>` is the only public JSON endpoint; the public site also serves the anonymous `/bans` active-ban list and human-readable `/api` documentation. Review `docs/public-api.md` and `web/static/openapi.json` for the frozen contract. Rate limiting is per trusted client IP (600/min default) with `X-Cache`, `X-RateLimit-*`, JSON 429, and `Retry-After`. Redis keys use the `ozf:api:v1:check:*` prefix and are invalidated on moderation mutations.
 
 ## Backups and routine checks
 

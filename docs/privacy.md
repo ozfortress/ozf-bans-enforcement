@@ -6,7 +6,7 @@ The matrix is checked by `node scripts/check-docs.mjs` against `docs/coverage-in
 
 ## Principles
 
-- Public readers get only enforcement data: player name, canonical SteamID, ban or comms reason, dates, expiry, state, imported country, and admin display name subject to its hide setting.
+- The public ban list exposes active bans only: player name (with IP literals redacted), canonical SteamID for Steam-target bans, reason (with IP literals redacted), dates, expiry, and state. It never exposes moderator identity, IP-target values, stored IP metadata, or removal details.
 - IP addresses, emails, password hashes, private notes, reset tokens, server passwords, webhook URLs, SMTP passwords, and API keys never appear on public pages, the public API, Discord payloads, exports, or logs.
 - The public check API returns only the frozen contract in `docs/public-api.md`. Extra fields aren't added for convenience.
 - Legacy `dump.sql` and legacy database access stay outside the repository and outside test fixtures.
@@ -19,15 +19,15 @@ Cells state whether a field can appear in that destination. "Never" means no cod
 
 | Field | Public pages | Public API | Admin UI | Discord webhooks | Admin export | Logs and audit | Backups | Email | Retention |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| SteamID / authid | Yes, on lists and detail pages | Yes, canonical query and ban or comms records | Yes | Yes, player identity in embed | Yes, decimal string | Yes, admin action messages | Yes | Staff notification context only | With ban or comms history until deleted; admin identity until account removal |
-| Player name | Yes, on lists and detail pages | Yes, when a ban or comms record matches | Yes | Yes | Yes | Yes, audit action messages | Yes | Staff notification context only | With the ban or comms record until deleted or renamed |
-| Ban IP | Hidden when banlist.hideplayerips is 1, imported as 1; visible to admins | Never | Yes, for admins with ban permission | Never | Never, omitted | Never | Yes, full database | Never | With the ban row until deleted; hidden from public surfaces by default |
+| SteamID / authid | Yes, on the active public ban list for Steam-target bans | Yes, canonical query and ban or comms records | Yes | Yes, player identity in embed | Yes, decimal string | Yes, admin action messages | Yes | Staff notification context only | With ban or comms history until deleted; admin identity until account removal |
+| Player name | Yes, on the active public ban list with IP literals redacted | Yes, when a ban or comms record matches | Yes | Yes | Yes | Yes, audit action messages | Yes | Staff notification context only | With the ban or comms record until deleted or renamed |
+| Ban IP | Never | Never | Yes, for admins with ban permission | Never | Never, omitted | Never | Yes, full database | Never | With the ban row until deleted; hidden from public surfaces by default |
 | Admin IP | Never | Never | Yes, for admins with ban edit permission | Never | Never, omitted | Never | Yes, full database | Never | With the ban or comms row until deleted |
 | Submitter IP | Never | Never | Yes, for submission managers | Never | Never, omitted | Never | Yes, full database | Never | With the submission until deleted or archived then deleted |
 | Protest IP | Never | Never | Yes, for protest managers | Never | Never, omitted | Never | Yes, full database | Never | With the protest until deleted or archived then deleted |
-| Country | Yes, imported country only; no live lookup | No, outside the check contract | Yes | No | Yes | No | Yes | No | With the ban row until deleted |
-| Reason and removal reason | Yes | Yes, active reason only | Yes | Yes, reason and expiry | Yes | Yes, admin action messages | Yes | Staff notification context | With the ban or comms row until deleted; removal reason kept in history |
-| Admin username and aid | Conditional, hidden when banlist.hideadminname is 1, imported as 0 | No, check contract omits admin identity | Yes | Acting admin display name only | Yes, display fields only | Yes, actor on every audit row | Yes | Staff notification context only | While the admin account exists; audit references remain after removal |
+| Country | Never | No, outside the check contract | Yes | No | Yes | No | Yes | No | With the ban row until deleted |
+| Reason and removal reason | Active ban reason only, with IP literals redacted | Yes, active reason only | Yes | Yes, reason and expiry | Yes | Yes, admin action messages | Yes | Staff notification context | With the ban or comms row until deleted; removal reason kept in history |
+| Admin username and aid | Never | No, check contract omits admin identity | Yes | Acting admin display name only | Yes, display fields only | Yes, actor on every audit row | Yes | Staff notification context only | While the admin account exists; audit references remain after removal |
 | Admin email | Never | Never | Yes, own account and admin editors | Never | Never, omitted | Never | Yes, full database | Yes, only as recipient or From address | Until email changed or account removed |
 | Password hash | Never | Never | Never | Never | Never | Never | Yes, full database | Never | While account exists; rehashed on password change; never recoverable or exported |
 | Reset and validation tokens | Never | Never, generic response only | Never | Never | Never | Never | Temporary row while valid | Yes, one-time link to account address | Single use and short expiry; deleted on use or expiry |
@@ -35,7 +35,7 @@ Cells state whether a field can appear in that destination. "Never" means no cod
 | Server admin password | Never | Never | Never | Never | Never | Never | Not present in new database; legacy backups follow legacy controls | Never | Not migrated; dropped during import |
 | Server RCON password | Never | Never | Never | Never | Never | Never | Not present in new database; legacy backups follow legacy controls | Never | Not migrated; stripped before archiving |
 | Player notes | Never | Never | Yes, admins only | Never | Never, private notes omitted | Audit event for add or delete, body never logged | Yes, full database | Never | Until an admin deletes the note; delete event stays in audit |
-| Comments | Conditional, only when config.enablepubliccomments is 1, imported as 0 | Conditional, detail only when enabled or caller is admin | Yes | Never | Yes, comment text and author display | Audit event without body | Yes | Never | With parent record until deleted; edits keep editor and time |
+| Comments | Never | Never | Yes | Never | Yes, comment text and author display | Audit event without body | Yes | Never | With parent record until deleted; edits keep editor and time |
 | Submission email | Never | Never | Yes, submission managers | Never | Never, omitted | Never | Yes, full database | Staff notification and reply recipient | Until submission deletion or a verified removal request |
 | Protest email | Never | Never | Yes, protest managers | Never | Never, omitted | Never | Yes, full database | Staff notification and reply recipient | Until protest deletion or a verified removal request |
 | Demo filenames (legacy metadata only) | Never | Never | Admin-only legacy metadata | Never | Yes, metadata only, no files | Never | Yes, full database metadata only | Never | Imported metadata kept with the parent record until deleted; no files are stored |
@@ -55,11 +55,11 @@ Cells state whether a field can appear in that destination. "Never" means no cod
 
 ### Public pages
 
-Ban and comms lists, detail views, search, player history, comments when enabled, and submission and protest forms. IP addresses follow `banlist.hideplayerips` and admin names follow `banlist.hideadminname`. Imported values hide IPs and show admin names. Notes, emails, hashes, tokens, and webhook data never render. Comments stay off until an admin enables `config.enablepubliccomments`.
+The public site exposes `/`, `/bans`, `/api`, and the staff login and recovery pages. `/bans` lists active bans only; expired, removed, and deleted rows are excluded. Columns are ban id, redacted player name, canonical SteamID for Steam-target bans, `IP withheld` for IP-target bans, redacted reason, created time, and expiry. Moderator identities and stored IP columns are never selected into page data. IP literals and IPv6 forms embedded in player names or reasons are replaced with `[IP withheld]`, and an IP-address search returns no matches instead of acting as an IP oracle. Notes, emails, hashes, tokens, comments, removal metadata, and webhook data never render.
 
 ### Public API
 
-`GET /api/v1/bans/check` returns only `schemaVersion`, `checkedAt`, canonical `query`, `banned`, `ban`, `commsBanned`, and `comms`. It never returns IP, admin email, admin hidden fields, notes, comments, or private settings. Public detail actions in the legacy API map to public page data with the same hide rules, and they don't include notes or emails. Rate limiting uses the trusted client IP in memory and Redis keys, never in responses or logs.
+`GET /api/v1/bans/check` returns only `schemaVersion`, `checkedAt`, canonical `query`, `banned`, `ban`, `commsBanned`, and `comms`. It never returns stored IP metadata, admin identity, admin email, notes, comments, or private settings. The anonymous `/api` page documents this contract, rate limits, cache headers, and `/openapi.json`; it renders no private settings. Rate limiting uses the trusted client IP in memory and Redis keys, never in responses or logs.
 
 ### Admin UI
 

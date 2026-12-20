@@ -103,13 +103,12 @@
 			<div class="module-grid">
 				{#each modules as item (item.href)}
 					<a href={item.href} class="module-card">
-						<span class="module-icon"><Icon name={item.icon} size={19} /></span>
-						<h2>{item.title}</h2>
-						<p>{item.description}</p>
-						<span class="module-more">
-							Open
-							<Icon name="arrow-right" size={13} />
+						<span class="module-icon"><Icon name={item.icon} size={17} /></span>
+						<span class="module-copy">
+							<strong>{item.title}</strong>
+							<small>{item.description}</small>
 						</span>
+						<Icon name="chevron-right" size={16} class="module-arrow" />
 					</a>
 				{/each}
 			</div>
