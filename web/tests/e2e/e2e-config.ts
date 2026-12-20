@@ -21,6 +21,9 @@ export const E2E_DATABASE_URL =
 export const E2E_SESSION_SECRET =
 	process.env.E2E_SESSION_SECRET ?? 'e2e-synthetic-session-secret-not-real';
 
+export const E2E_ENCRYPTION_KEY =
+	process.env.E2E_ENCRYPTION_KEY ?? Buffer.alloc(32, 7).toString('base64');
+
 export const E2E_ACCOUNTS = {
 	owner: {
 		username: 'e2e_owner',

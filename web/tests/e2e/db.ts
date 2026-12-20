@@ -8,8 +8,16 @@ import {
 	adminGroups,
 	admins,
 	auditLog,
+	banReasons,
+	bans,
+	comments,
+	comms,
 	demos,
+	discordDeliveries,
+	discordWebhooks,
+	durationPresets,
 	passwordResetTokens,
+	playerNotes,
 	sessions
 } from '../../src/lib/server/db/schema';
 import { E2E_ACCOUNTS, E2E_DB } from './e2e-config';
@@ -72,6 +80,103 @@ export async function resetE2eAccounts(): Promise<void> {
 				updatedAt: now
 			});
 		}
+	} finally {
+		await connection.end();
+	}
+}
+
+export async function resetE2eModeration(): Promise<void> {
+	const connection = await mysql.createConnection({
+		host: E2E_DB.host,
+		port: E2E_DB.port,
+		user: E2E_DB.user,
+		password: E2E_DB.password,
+		database: E2E_DB.database,
+		timezone: 'Z'
+	});
+	try {
+		await connection.query("SET time_zone = '+00:00'");
+		const db = drizzle({ client: connection });
+		await db.delete(discordDeliveries);
+		await db.delete(discordWebhooks);
+		await db.delete(comments);
+		await db.delete(playerNotes);
+		await db.delete(comms);
+		await db.delete(bans);
+		await db.delete(banReasons).where(like(banReasons.label, 'e2e_%'));
+		await db.delete(durationPresets).where(like(durationPresets.name, 'e2e_%'));
+	} finally {
+		await connection.end();
+	}
+}
+
+export async function listE2eWebhooks(): Promise<
+	Array<{
+		id: number;
+		name: string;
+		urlEncrypted: string;
+		urlHint: string | null;
+		enabled: boolean;
+		events: string[];
+	}>
+> {
+	const connection = await mysql.createConnection({
+		host: E2E_DB.host,
+		port: E2E_DB.port,
+		user: E2E_DB.user,
+		password: E2E_DB.password,
+		database: E2E_DB.database,
+		timezone: 'Z'
+	});
+	try {
+		const db = drizzle({ client: connection });
+		return await db
+			.select({
+				id: discordWebhooks.id,
+				name: discordWebhooks.name,
+				urlEncrypted: discordWebhooks.urlEncrypted,
+				urlHint: discordWebhooks.urlHint,
+				enabled: discordWebhooks.enabled,
+				events: discordWebhooks.events
+			})
+			.from(discordWebhooks)
+			.orderBy(asc(discordWebhooks.id));
+	} finally {
+		await connection.end();
+	}
+}
+
+export async function getE2eWebhook(id: number): Promise<{
+	id: number;
+	name: string;
+	urlEncrypted: string;
+	urlHint: string | null;
+	enabled: boolean;
+	events: string[];
+} | null> {
+	const connection = await mysql.createConnection({
+		host: E2E_DB.host,
+		port: E2E_DB.port,
+		user: E2E_DB.user,
+		password: E2E_DB.password,
+		database: E2E_DB.database,
+		timezone: 'Z'
+	});
+	try {
+		const db = drizzle({ client: connection });
+		const [row] = await db
+			.select({
+				id: discordWebhooks.id,
+				name: discordWebhooks.name,
+				urlEncrypted: discordWebhooks.urlEncrypted,
+				urlHint: discordWebhooks.urlHint,
+				enabled: discordWebhooks.enabled,
+				events: discordWebhooks.events
+			})
+			.from(discordWebhooks)
+			.where(eq(discordWebhooks.id, id))
+			.limit(1);
+		return row ?? null;
 	} finally {
 		await connection.end();
 	}
