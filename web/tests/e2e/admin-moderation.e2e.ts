@@ -32,7 +32,13 @@ test('staff configures reasons and presets then creates, edits, unbans, and reap
 	await reasonForm.locator('input[name="description"]').fill('E2E configured reason');
 	await reasonForm.locator('button[type="submit"]').click();
 	await expect(page.getByTestId('reasons-success')).toContainText('Reason created');
-	await expect(page.locator('[data-testid^="reason-row-"]').filter({ hasText: 'e2e_reason' })).toHaveCount(1);
+	await expect
+		.poll(() =>
+			page
+				.locator('[data-testid^="reason-row-"] input[name="label"]')
+				.evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value))
+		)
+		.toContain('e2e_reason');
 
 	const presetForm = page.getByTestId('preset-create-form');
 	await presetForm.locator('input[name="name"]').fill('e2e_2d');
@@ -41,7 +47,13 @@ test('staff configures reasons and presets then creates, edits, unbans, and reap
 	await presetForm.locator('select[name="length_unit"]').selectOption('days');
 	await presetForm.locator('button[type="submit"]').click();
 	await expect(page.getByTestId('reasons-success')).toContainText('Duration preset created');
-	await expect(page.locator('[data-testid^="preset-row-"]').filter({ hasText: 'e2e 2 days' })).toHaveCount(1);
+	await expect
+		.poll(() =>
+			page
+				.locator('[data-testid^="preset-row-"] input[name="label"]')
+				.evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value))
+		)
+		.toContain('e2e 2 days');
 
 	await page.goto('/admin/bans');
 	await page.getByTestId('ban-create-panel').locator('summary').click();
