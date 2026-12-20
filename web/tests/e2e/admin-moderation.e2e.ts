@@ -165,5 +165,5 @@ test('staff creates an IP end-date ban and comms block, configures a Discord web
 	await page.getByTestId('setting-site.title').fill('Ozfortress Bans');
 	await page.getByTestId('settings-submit').click();
 	await expect(page.getByTestId('settings-success')).toContainText('Settings saved');
-	await expect(settingsForm).toContainText('SMTP is optional');
+	await expect(page.locator('main')).toContainText('SMTP is optional');
 });
