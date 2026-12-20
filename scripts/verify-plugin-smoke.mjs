@@ -426,6 +426,8 @@ async function runContainerSmoke(options) {
 				containerName,
 				"--platform",
 				"linux/amd64",
+				"--security-opt",
+				"seccomp=unconfined",
 				"-p",
 				"127.0.0.1::27015",
 				"--shm-size=1g",
