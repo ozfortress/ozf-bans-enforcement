@@ -1,11 +1,26 @@
+<script lang="ts">
+	import BrandMark from '#lib/components/BrandMark.svelte';
+</script>
+
 <svelte:head>
 	<title>Log out | ozfortress bans</title>
 </svelte:head>
 
-<main class="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 px-6 py-12">
-	<h1 class="text-3xl font-semibold tracking-tight">Log out</h1>
-	<p class="text-sm text-slate-600">
-		<a href="/account" class="font-medium text-sky-700 underline">Return to your account</a>
-		to use the logout button.
-	</p>
+<main class="auth-center">
+	<a href="/" class="brand-lockup" aria-label="ozfortress bans home">
+		<BrandMark size={38} />
+		<span class="brand-copy">
+			<span class="brand-name">ozfortress</span>
+			<span class="brand-sub">bans // control</span>
+		</span>
+	</a>
+
+	<div class="auth-card">
+		<header>
+			<h1 class="auth-title">Log out</h1>
+		</header>
+		<p class="auth-note">
+			<a href="/account">Return to your account</a> to use the logout button.
+		</p>
+	</div>
 </main>

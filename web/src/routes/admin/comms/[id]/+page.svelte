@@ -1,7 +1,8 @@
 <script lang="ts">
+	import Icon from '#lib/components/Icon.svelte';
 	import type { PageProps } from './$types';
 
-type FormResult = { error?: string; code?: string; success?: string; action?: string } | null;
+	type FormResult = { error?: string; code?: string; success?: string; action?: string } | null;
 	let { data, form }: Omit<PageProps, 'form'> & { form?: FormResult } = $props();
 	let durationMode = $state(data.record.isPermanent ? 'permanent' : 'custom');
 	const defaultAmount = data.record.lengthSeconds ? String(data.record.lengthSeconds / 86400) : '';
@@ -12,80 +13,133 @@ type FormResult = { error?: string; code?: string; success?: string; action?: st
 	<title>Comms #{data.record.id} | ozfortress bans</title>
 </svelte:head>
 
-<main class="mx-auto flex min-h-screen max-w-5xl flex-col gap-6 px-6 py-10">
-	<header class="flex flex-wrap items-center justify-between gap-3">
-		<div>
-			<h1 class="text-3xl font-semibold tracking-tight">Comms #{data.record.id}</h1>
-			<p class="text-sm text-slate-600">{data.record.playerName} — <span class="font-medium">{data.record.status}</span></p>
+<main class="page">
+	<header class="page-header">
+		<div class="page-header-copy">
+			<h1 class="page-title">Comms #{data.record.id}</h1>
+			<p class="page-subtitle">
+				{data.record.playerName}
+				<span class="status-pill status-{data.record.status}">{data.record.status}</span>
+			</p>
 		</div>
-		<nav class="flex flex-wrap gap-3 text-sm">
-			<a href="/admin/comms" class="font-medium text-sky-700 underline">All comms</a>
-			<a href="/admin" class="font-medium text-sky-700 underline">Admin</a>
-		</nav>
+		<div class="page-actions">
+			<a href="/admin/comms" class="btn btn-ghost btn-sm">
+				<Icon name="arrow-left" size={15} />
+				All comms
+			</a>
+			<a href="/admin" class="btn btn-ghost btn-sm">Admin</a>
+		</div>
 	</header>
 
 	{#if data.justCreated}
-		<p class="rounded border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status" data-testid="comm-created-notice">Comms block created.</p>
+		<p class="alert alert-success" role="status" data-testid="comm-created-notice">
+			<Icon name="check" size={17} />
+			<span>Comms block created.</span>
+		</p>
 	{/if}
 	{#if form?.error}
-		<p class="rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert" data-testid="comm-detail-error">
-			{form.error}
-			{#if form.code}<span class="ml-1 font-mono text-xs">{form.code}</span>{/if}
+		<p class="alert alert-error" role="alert" data-testid="comm-detail-error">
+			<Icon name="alert" size={17} />
+			<span>
+				{form.error}
+				{#if form.code}<code>{form.code}</code>{/if}
+			</span>
 		</p>
 	{:else if form?.success}
-		<p class="rounded border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status" data-testid="comm-detail-success">{form.success}</p>
+		<p class="alert alert-success" role="status" data-testid="comm-detail-success">
+			<Icon name="check" size={17} />
+			<span>{form.success}</span>
+		</p>
 	{/if}
 
-	<section class="grid gap-3 rounded border border-slate-300 bg-white p-4 text-sm md:grid-cols-2">
-		<div><span class="font-semibold">Steam ID:</span> <span class="font-mono">{data.record.steamId}</span></div>
-		<div><span class="font-semibold">Type:</span> {data.record.commType}</div>
-		<div><span class="font-semibold">Reason:</span> {data.record.reason}</div>
-		<div><span class="font-semibold">Admin:</span> {data.record.adminName ?? (data.record.adminId ? `#${data.record.adminId}` : '—')}</div>
-		<div><span class="font-semibold">Created:</span> {data.record.createdAt.toISOString()}</div>
-		<div><span class="font-semibold">Ends:</span> {data.record.isPermanent ? 'Permanent' : data.record.endsAt ? data.record.endsAt.toISOString() : '—'}</div>
-		{#if data.record.removedAt}
-			<div><span class="font-semibold">Removed:</span> {data.record.removedAt.toISOString()} ({data.record.removalKind})</div>
-			<div><span class="font-semibold">Removal reason:</span> {data.record.removalReason ?? '—'}</div>
-		{/if}
+	<section class="panel" aria-label="Comms details">
+		<dl class="detail-grid">
+			<div class="detail-item">
+				<dt>Steam ID</dt>
+				<dd class="mono">{data.record.steamId}</dd>
+			</div>
+			<div class="detail-item">
+				<dt>Type</dt>
+				<dd>{data.record.commType}</dd>
+			</div>
+			<div class="detail-item">
+				<dt>Reason</dt>
+				<dd>{data.record.reason}</dd>
+			</div>
+			<div class="detail-item">
+				<dt>Admin</dt>
+				<dd>{data.record.adminName ?? (data.record.adminId ? `#${data.record.adminId}` : '—')}</dd>
+			</div>
+			<div class="detail-item">
+				<dt>Created</dt>
+				<dd class="mono">{data.record.createdAt.toISOString()}</dd>
+			</div>
+			<div class="detail-item">
+				<dt>Ends</dt>
+				<dd class="mono">
+					{data.record.isPermanent
+						? 'Permanent'
+						: data.record.endsAt
+							? data.record.endsAt.toISOString()
+							: '—'}
+				</dd>
+			</div>
+			{#if data.record.removedAt}
+				<div class="detail-item">
+					<dt>Removed</dt>
+					<dd class="mono">{data.record.removedAt.toISOString()} ({data.record.removalKind})</dd>
+				</div>
+				<div class="detail-item">
+					<dt>Removal reason</dt>
+					<dd>{data.record.removalReason ?? '—'}</dd>
+				</div>
+			{/if}
+		</dl>
 	</section>
 
 	{#if data.permissions.edit}
-		<section class="rounded border border-slate-300 bg-white p-4">
-			<h2 class="text-xl font-semibold">Edit comms block</h2>
-			<form method="POST" action="?/update" class="mt-4 grid gap-4 text-sm md:grid-cols-2" data-testid="comm-edit-form">
+		<section class="panel" aria-labelledby="comm-edit-heading">
+			<div class="panel-header">
+				<div class="panel-heading">
+					<h2 id="comm-edit-heading" class="panel-title">Edit comms block</h2>
+				</div>
+			</div>
+			<form method="POST" action="?/update" class="form-grid" data-testid="comm-edit-form">
 				<input type="hidden" name="csrf_token" value={data.csrfToken} />
-				<label class="flex flex-col gap-1 font-medium">
+				<label class="field">
 					Player name
-					<input name="player_name" required maxlength="128" value={data.record.playerName} class="rounded border border-slate-300 px-3 py-2" />
+					<input name="player_name" required maxlength="128" value={data.record.playerName} />
 				</label>
-				<label class="flex flex-col gap-1 font-medium">
+				<label class="field">
 					Steam ID
-					<input name="steam_id" required value={data.record.steamId ?? ''} class="rounded border border-slate-300 px-3 py-2" />
+					<input name="steam_id" required value={data.record.steamId ?? ''} />
 				</label>
-				<label class="flex flex-col gap-1 font-medium">
+				<label class="field">
 					Comm type
-					<select name="comm_type" bind:value={commType} class="rounded border border-slate-300 px-3 py-2">
+					<select name="comm_type" bind:value={commType}>
 						<option value="mute">Mute</option>
 						<option value="gag">Gag</option>
 						<option value="silence">Silence</option>
 					</select>
 				</label>
-				<label class="flex flex-col gap-1 font-medium">
+				<label class="field">
 					Reason preset
-					<select name="reason_id" class="rounded border border-slate-300 px-3 py-2">
+					<select name="reason_id">
 						<option value="">Custom reason</option>
 						{#each data.reasons as reason (reason.id)}
-							<option value={String(reason.id)} selected={data.record.reasonId === reason.id}>{reason.label}{reason.isActive ? '' : ' (inactive)'}</option>
+							<option value={String(reason.id)} selected={data.record.reasonId === reason.id}>
+								{reason.label}{reason.isActive ? '' : ' (inactive)'}
+							</option>
 						{/each}
 					</select>
 				</label>
-				<label class="flex flex-col gap-1 font-medium md:col-span-2">
+				<label class="field span-2">
 					Reason / custom reason
-					<textarea name="reason" rows="2" maxlength="1000" class="rounded border border-slate-300 px-3 py-2">{data.record.reason}</textarea>
+					<textarea name="reason" rows="2" maxlength="1000">{data.record.reason}</textarea>
 				</label>
-				<label class="flex flex-col gap-1 font-medium">
+				<label class="field">
 					Duration mode
-					<select name="duration_mode" bind:value={durationMode} class="rounded border border-slate-300 px-3 py-2">
+					<select name="duration_mode" bind:value={durationMode}>
 						<option value="permanent">Permanent</option>
 						<option value="preset">Length preset</option>
 						<option value="custom">Custom length</option>
@@ -93,23 +147,29 @@ type FormResult = { error?: string; code?: string; success?: string; action?: st
 					</select>
 				</label>
 				{#if durationMode === 'preset'}
-					<label class="flex flex-col gap-1 font-medium">
+					<label class="field">
 						Length preset
-						<select name="preset_id" class="rounded border border-slate-300 px-3 py-2">
+						<select name="preset_id">
 							{#each data.presets as preset (preset.id)}
 								<option value={String(preset.id)}>{preset.label}</option>
 							{/each}
 						</select>
 					</label>
 				{:else if durationMode === 'custom'}
-					<div class="flex items-end gap-2">
-						<label class="flex flex-1 flex-col gap-1 font-medium">
+					<div class="field-row">
+						<label class="field">
 							Amount
-							<input name="custom_amount" type="number" min="0.01" step="any" value={defaultAmount} class="rounded border border-slate-300 px-3 py-2" />
+							<input
+								name="custom_amount"
+								type="number"
+								min="0.01"
+								step="any"
+								value={defaultAmount}
+							/>
 						</label>
-						<label class="flex flex-col gap-1 font-medium">
+						<label class="field">
 							Unit
-							<select name="custom_unit" class="rounded border border-slate-300 px-3 py-2">
+							<select name="custom_unit">
 								<option value="minutes">Minutes</option>
 								<option value="hours">Hours</option>
 								<option value="days" selected>Days</option>
@@ -120,130 +180,149 @@ type FormResult = { error?: string; code?: string; success?: string; action?: st
 						</label>
 					</div>
 				{:else if durationMode === 'end_date'}
-					<label class="flex flex-col gap-1 font-medium">
+					<label class="field">
 						End date/time in {data.timezone}
-						<input name="ends_at_local" type="datetime-local" value={data.endsLocal} class="rounded border border-slate-300 px-3 py-2" />
+						<input name="ends_at_local" type="datetime-local" value={data.endsLocal} />
 					</label>
 				{/if}
-				<div class="md:col-span-2">
-					<button type="submit" class="rounded bg-slate-900 px-4 py-2 font-semibold text-white" data-testid="comm-update-submit">Save comms block</button>
+				<div class="span-2 form-actions">
+					<button type="submit" class="btn btn-primary" data-testid="comm-update-submit">
+						Save comms block
+					</button>
 				</div>
 			</form>
 		</section>
 	{/if}
 
 	{#if data.permissions.unban || data.permissions.delete || data.permissions.reapply}
-		<section class="flex flex-wrap items-end gap-4 rounded border border-slate-300 bg-white p-4">
+		<section class="panel action-panel" aria-label="Comms actions">
 			{#if data.permissions.unban && !data.record.removedAt}
-				<form method="POST" action="?/unban" class="flex flex-wrap items-end gap-2 text-sm" data-testid="comm-unban-form">
+				<form method="POST" action="?/unban" class="action-form" data-testid="comm-unban-form">
 					<input type="hidden" name="csrf_token" value={data.csrfToken} />
-					<label class="flex flex-col gap-1 font-medium">
+					<label class="field">
 						Removal reason
-						<input name="removal_reason" class="rounded border border-slate-300 px-3 py-2" />
+						<input name="removal_reason" />
 					</label>
-					<button type="submit" class="rounded bg-amber-700 px-4 py-2 font-semibold text-white">Remove comms</button>
+					<button type="submit" class="btn btn-warning">Remove comms</button>
 				</form>
 			{/if}
 			{#if data.permissions.delete}
-				<form method="POST" action="?/delete" class="flex flex-wrap items-end gap-2 text-sm" data-testid="comm-delete-form">
+				<form method="POST" action="?/delete" class="action-form" data-testid="comm-delete-form">
 					<input type="hidden" name="csrf_token" value={data.csrfToken} />
-					<label class="flex flex-col gap-1 font-medium">
+					<label class="field">
 						Delete reason
-						<input name="removal_reason" class="rounded border border-slate-300 px-3 py-2" />
+						<input name="removal_reason" />
 					</label>
-					<button type="submit" class="rounded bg-red-700 px-4 py-2 font-semibold text-white">Delete</button>
+					<button type="submit" class="btn btn-danger">Delete</button>
 				</form>
 			{/if}
 			{#if data.permissions.reapply && data.record.status !== 'active'}
 				<form method="POST" action="?/reapply" data-testid="comm-reapply-form">
 					<input type="hidden" name="csrf_token" value={data.csrfToken} />
-					<button type="submit" class="rounded bg-slate-900 px-4 py-2 text-sm font-semibold text-white">Reapply</button>
+					<button type="submit" class="btn btn-secondary">Reapply</button>
 				</form>
 			{/if}
 		</section>
 	{/if}
 
-	<section class="rounded border border-slate-300 bg-white p-4">
-		<h2 class="text-xl font-semibold">Staff comments</h2>
+	<section class="panel" aria-labelledby="comm-comments-heading">
+		<div class="panel-header">
+			<div class="panel-heading">
+				<h2 id="comm-comments-heading" class="panel-title">Staff comments</h2>
+			</div>
+		</div>
 		{#if data.comments.length === 0}
-			<p class="mt-2 text-sm text-slate-600">No comments.</p>
+			<p class="panel-note">No comments.</p>
 		{:else}
-			<ul class="mt-3 flex flex-col gap-3 text-sm">
+			<ul class="comment-list">
 				{#each data.comments as comment (comment.id)}
-					<li class="rounded border border-slate-200 p-3">
-						<div class="flex items-center justify-between gap-2">
-							<span class="font-semibold">{comment.authorName ?? 'Admin'}</span>
-							<span class="text-xs text-slate-500">{comment.createdAt.toISOString()}</span>
+					<li class="comment-item">
+						<div class="comment-meta">
+							<span class="comment-author">{comment.authorName ?? 'Admin'}</span>
+							<span class="comment-time">{comment.createdAt.toISOString()}</span>
 						</div>
-						<p class="mt-1 whitespace-pre-wrap">{comment.body}</p>
-						<form method="POST" action="?/deleteComment" class="mt-2">
+						<p class="comment-body">{comment.body}</p>
+						<form method="POST" action="?/deleteComment" class="comment-actions">
 							<input type="hidden" name="csrf_token" value={data.csrfToken} />
 							<input type="hidden" name="comment_id" value={String(comment.id)} />
-							<button type="submit" class="text-xs text-red-700 underline">Delete comment</button>
+							<button type="submit" class="link-button danger">Delete comment</button>
 						</form>
 					</li>
 				{/each}
 			</ul>
 		{/if}
-		<form method="POST" action="?/comment" class="mt-4 flex flex-col gap-2 text-sm" data-testid="comm-comment-form">
+		<form method="POST" action="?/comment" class="form-stack" data-testid="comm-comment-form">
 			<input type="hidden" name="csrf_token" value={data.csrfToken} />
-			<label class="flex flex-col gap-1 font-medium">
+			<label class="field">
 				Add staff comment
-				<textarea name="body" rows="2" required maxlength="4000" class="rounded border border-slate-300 px-3 py-2"></textarea>
+				<textarea name="body" rows="2" required maxlength="4000"></textarea>
 			</label>
-			<button type="submit" class="self-start rounded bg-slate-900 px-4 py-2 font-semibold text-white">Add comment</button>
+			<div class="form-actions">
+				<button type="submit" class="btn btn-primary">Add comment</button>
+			</div>
 		</form>
 	</section>
 
 	{#if data.history}
-		<section class="rounded border border-slate-300 bg-white p-4 text-sm">
-			<h2 class="text-xl font-semibold">Player history</h2>
-			<p class="mt-1 font-mono text-xs">{data.history.steamId}</p>
-			<div class="mt-3 grid gap-4 md:grid-cols-2">
-				<div>
-					<h3 class="font-semibold">Bans ({data.history.bans.length})</h3>
-					<ul class="mt-1 space-y-1">
+		<section class="panel" aria-labelledby="comm-history-heading">
+			<div class="panel-header">
+				<div class="panel-heading">
+					<h2 id="comm-history-heading" class="panel-title">Player history</h2>
+					<p class="panel-note mono">{data.history.steamId}</p>
+				</div>
+			</div>
+			<div class="history-grid">
+				<div class="history-block">
+					<h3>Bans ({data.history.bans.length})</h3>
+					<ul class="history-list">
 						{#each data.history.bans as item (item.id)}
-							<li><a href={`/admin/bans/${item.id}`} class="text-sky-700 underline">#{item.id}</a> — {item.status} — {item.reason}</li>
+							<li>
+								<a href={`/admin/bans/${item.id}`}>#{item.id}</a> — {item.status} — {item.reason}
+							</li>
 						{/each}
 					</ul>
 				</div>
-				<div>
-					<h3 class="font-semibold">Comms ({data.history.comms.length})</h3>
-					<ul class="mt-1 space-y-1">
+				<div class="history-block">
+					<h3>Comms ({data.history.comms.length})</h3>
+					<ul class="history-list">
 						{#each data.history.comms as item (item.id)}
-							<li><a href={`/admin/comms/${item.id}`} class="text-sky-700 underline">#{item.id}</a> — {item.commType} — {item.status}</li>
+							<li>
+								<a href={`/admin/comms/${item.id}`}>#{item.id}</a> — {item.commType} — {item.status}
+							</li>
 						{/each}
 					</ul>
 				</div>
 			</div>
-			<div class="mt-4">
-				<h3 class="font-semibold">Private player notes</h3>
+
+			<div class="notes-block">
+				<h3>Private player notes</h3>
 				{#if data.history.notes.length === 0}
-					<p class="text-slate-600">No notes.</p>
+					<p class="panel-note">No notes.</p>
 				{:else}
-					<ul class="mt-2 space-y-2">
+					<ul class="notes-list">
 						{#each data.history.notes as note (note.id)}
-							<li class="rounded border border-slate-200 p-2">
-								<div class="text-xs text-slate-500">{note.authorName ?? 'Admin'} — {note.createdAt.toISOString()}</div>
-								<p class="whitespace-pre-wrap">{note.body}</p>
-								<form method="POST" action="?/deleteNote">
+							<li class="note-item">
+								<p class="comment-time">{note.authorName ?? 'Admin'} — {note.createdAt.toISOString()}</p>
+								<p class="comment-body">{note.body}</p>
+								<form method="POST" action="?/deleteNote" class="comment-actions">
 									<input type="hidden" name="csrf_token" value={data.csrfToken} />
 									<input type="hidden" name="note_id" value={String(note.id)} />
-									<button type="submit" class="text-xs text-red-700 underline">Delete note</button>
+									<button type="submit" class="link-button danger">Delete note</button>
 								</form>
 							</li>
 						{/each}
 					</ul>
 				{/if}
 				{#if data.permissions.note}
-					<form method="POST" action="?/note" class="mt-2 flex flex-col gap-2" data-testid="comm-note-form">
+					<form method="POST" action="?/note" class="form-stack" data-testid="comm-note-form">
 						<input type="hidden" name="csrf_token" value={data.csrfToken} />
-						<label class="flex flex-col gap-1 font-medium">
+						<label class="field">
 							Add private note
-							<textarea name="body" rows="2" required maxlength="4000" class="rounded border border-slate-300 px-3 py-2"></textarea>
+							<textarea name="body" rows="2" required maxlength="4000"></textarea>
 						</label>
-						<button type="submit" class="self-start rounded bg-slate-900 px-4 py-2 font-semibold text-white">Add note</button>
+						<div class="form-actions">
+							<button type="submit" class="btn btn-primary">Add note</button>
+						</div>
 					</form>
 				{/if}
 			</div>

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import BrandMark from '#lib/components/BrandMark.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -8,85 +10,111 @@
 	<title>Log in | ozfortress bans</title>
 </svelte:head>
 
-<main class="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 px-6 py-12">
-	<header class="space-y-2">
-		<h1 class="text-3xl font-semibold tracking-tight">Log in</h1>
-		<p class="text-sm text-slate-600">Admin access for ozfortress bans.</p>
-	</header>
-
-	{#if form?.error}
-		<p class="rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert" data-testid="login-error">
-			{form.error}
-		</p>
-	{:else if data.error === 'steam_failed'}
-		<p class="rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert" data-testid="login-error">
-			Steam login failed. Please try again.
-		</p>
-	{/if}
-
-	{#if data.notice === 'logged_out'}
-		<p class="rounded border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status" data-testid="login-notice">
-			You have been logged out.
-		</p>
-	{:else if data.notice === 'password_changed'}
-		<p class="rounded border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status" data-testid="login-notice">
-			Password changed. Please log in again.
-		</p>
-	{:else if data.notice === 'password_reset'}
-		<p class="rounded border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status" data-testid="login-notice">
-			Password reset. Please log in with your new password.
-		</p>
-	{/if}
-
-	{#if data.normalLogin}
-		<form method="POST" class="flex flex-col gap-4" data-testid="login-form">
-			<input type="hidden" name="csrf_token" value={data.csrfToken} />
-			<input type="hidden" name="redirect" value={data.redirect} />
-			<label class="flex flex-col gap-1 text-sm font-medium">
-				Username
-				<input
-					name="username"
-					type="text"
-					autocomplete="username"
-					required
-					class="rounded border border-slate-300 px-3 py-2 text-base"
-					data-testid="login-username"
-				/>
-			</label>
-			<label class="flex flex-col gap-1 text-sm font-medium">
-				Password
-				<input
-					name="password"
-					type="password"
-					autocomplete="current-password"
-					required
-					class="rounded border border-slate-300 px-3 py-2 text-base"
-					data-testid="login-password"
-				/>
-			</label>
-			<label class="flex items-center gap-2 text-sm">
-				<input name="remember" type="checkbox" data-testid="login-remember" />
-				Remember me
-			</label>
-			<button
-				type="submit"
-				class="rounded bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
-				data-testid="login-submit"
-			>
-				Log in
-			</button>
-		</form>
-	{:else}
-		<p class="text-sm text-slate-600" data-testid="login-disabled">Password login is currently disabled.</p>
-	{/if}
-
-	{#if data.steamLogin}
-		<a href="/login/steam" class="text-sm font-medium text-sky-700 underline" data-testid="steam-login-link">
-			Log in with Steam
+<main class="auth-page">
+	<section class="auth-stage" aria-label="ozfortress bans staff access">
+		<a href="/" class="brand-lockup" aria-label="ozfortress bans home">
+			<BrandMark size={40} />
+			<span class="brand-copy">
+				<span class="brand-name">ozfortress</span>
+				<span class="brand-sub">bans // control</span>
+			</span>
 		</a>
-	{/if}
+		<div class="auth-stage-copy">
+			<p class="stage-headline">Match control for the ozfortress community.</p>
+			<p class="stage-note">
+				Bans, comms, staffing, and audit for authorised Ozfortress staff.
+			</p>
+		</div>
+		<p class="stage-foot">Staff access // ozfortress bans</p>
+	</section>
 
-	<p class="text-sm">
-		Password resets are issued by an owner from <a href="/login" class="font-medium text-sky-700 underline">Admin → Admins</a>.
-	</p>
+	<section class="auth-form-side">
+		<div class="auth-card">
+			<header>
+				<h1 class="auth-title">Log in</h1>
+				<p class="auth-sub">Admin access for ozfortress bans.</p>
+			</header>
+
+			{#if form?.error}
+				<p class="alert alert-error" role="alert" data-testid="login-error">
+					<Icon name="alert" size={17} />
+					<span>{form.error}</span>
+				</p>
+			{:else if data.error === 'steam_failed'}
+				<p class="alert alert-error" role="alert" data-testid="login-error">
+					<Icon name="alert" size={17} />
+					<span>Steam login failed. Please try again.</span>
+				</p>
+			{/if}
+
+			{#if data.notice === 'logged_out'}
+				<p class="alert alert-success" role="status" data-testid="login-notice">
+					<Icon name="check" size={17} />
+					<span>You have been logged out.</span>
+				</p>
+			{:else if data.notice === 'password_changed'}
+				<p class="alert alert-success" role="status" data-testid="login-notice">
+					<Icon name="check" size={17} />
+					<span>Password changed. Please log in again.</span>
+				</p>
+			{:else if data.notice === 'password_reset'}
+				<p class="alert alert-success" role="status" data-testid="login-notice">
+					<Icon name="check" size={17} />
+					<span>Password reset. Please log in with your new password.</span>
+				</p>
+			{/if}
+
+			{#if data.normalLogin}
+				<form method="POST" class="form-stack" data-testid="login-form">
+					<input type="hidden" name="csrf_token" value={data.csrfToken} />
+					<input type="hidden" name="redirect" value={data.redirect} />
+					<label class="field">
+						Username
+						<input
+							name="username"
+							type="text"
+							autocomplete="username"
+							required
+							data-testid="login-username"
+						/>
+					</label>
+					<label class="field">
+						Password
+						<input
+							name="password"
+							type="password"
+							autocomplete="current-password"
+							required
+							data-testid="login-password"
+						/>
+					</label>
+					<label class="check-field">
+						<input name="remember" type="checkbox" data-testid="login-remember" />
+						<span>Remember me</span>
+					</label>
+					<button type="submit" class="btn btn-primary btn-block" data-testid="login-submit">
+						Log in
+					</button>
+				</form>
+			{:else}
+				<p class="alert alert-info" role="status" data-testid="login-disabled">
+					<Icon name="info" size={17} />
+					<span>Password login is currently disabled.</span>
+				</p>
+			{/if}
+
+			{#if data.steamLogin}
+				<div class="auth-divider">or</div>
+				<a href="/login/steam" class="btn btn-secondary btn-block" data-testid="steam-login-link">
+					Log in with Steam
+					<Icon name="arrow-right" size={15} />
+				</a>
+			{/if}
+
+			<p class="auth-note">
+				Password resets are issued by an owner from
+				<a href="/login">Admin → Admins</a>.
+			</p>
+		</div>
+	</section>
 </main>

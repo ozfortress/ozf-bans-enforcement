@@ -6,6 +6,11 @@ Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International;
 see [LICENSE.MD](LICENSE.MD). The third-party components below are not
 relicensed by this project.
 
+## Bundled web fonts
+
+- Barlow Condensed (weights 600 and 700), IBM Plex Sans, and IBM Plex Mono are bundled under `web/static/fonts/` for the staff web interface. They are distributed under the SIL Open Font License 1.1; the license texts are included alongside the font files as `OFL-BarlowCondensed.txt`, `OFL-IBMPlexSans.txt`, and `OFL-IBMPlexMono.txt`.
+- Sources: <https://fonts.google.com/specimen/Barlow+Condensed>, <https://fonts.google.com/specimen/IBM+Plex+Sans>, and <https://fonts.google.com/specimen/IBM+Plex+Mono>.
+
 ## Build-time dependencies (not bundled)
 
 ### sm-ripext (REST in Pawn)
