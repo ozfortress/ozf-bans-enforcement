@@ -276,7 +276,7 @@ describe.skipIf(!servicesEnabled)('legacy Sourcebans++ importer', () => {
 		);
 		expect(negflags.group_ids).toBe('1');
 		const blank = adminByLegacyId.get(3)!;
-		expect(blank.email).toBe('');
+		expect(blank.email).toBe('legacy-admin-3@imported.invalid');
 		expect(blank.group_ids).toBe('1');
 		const groupadmin = adminByLegacyId.get(5)!;
 		expect(Number(groupadmin.is_owner)).toBe(1);

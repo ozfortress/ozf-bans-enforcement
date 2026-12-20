@@ -11,6 +11,8 @@ import { admins } from '../db/schema';
 import { resolveEncryptionKey } from '../discord/crypto';
 import { getRuntimeDiscordWorker, type DiscordWorker } from '../discord';
 import { runLegacyImport } from '../importer/run';
+import { redactErrorSummary } from '../importer/mapping';
+import { repairMissingLegacyAdmins } from '../importer/repair-admins';
 import { resetRuntimeRedisClientForTests } from '../api/redis';
 import { seedDefaultBanReasonsAndPresets } from '../reasons/seed';
 import {
@@ -235,6 +237,19 @@ export async function startProductionRuntime(env: RuntimeEnv = process.env): Pro
 	const seeded = await runStartupMigrations(databaseUrl, migrationsFolder);
 	console.log(JSON.stringify({ event: 'runtime.migrations_ready', seedRowsInserted: seeded }));
 	await runStartupLegacyImport(env, databaseUrl);
+	try {
+		const repair = await repairMissingLegacyAdmins(databaseUrl);
+		if (repair.status === 'complete') {
+			console.log(JSON.stringify({ event: 'runtime.legacy_admin_repair', ...repair }));
+		}
+	} catch (error) {
+		console.error(
+			JSON.stringify({
+				event: 'runtime.legacy_admin_repair_failed',
+				error: redactErrorSummary(error)
+			})
+		);
+	}
 	const db = getAppDatabase();
 	await applyBootstrapAdmin(env, db);
 	const worker = getRuntimeDiscordWorker({ db, env });

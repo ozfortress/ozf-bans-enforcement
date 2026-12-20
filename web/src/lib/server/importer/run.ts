@@ -519,9 +519,11 @@ async function importAdminsAndGroups(
 		}
 		if (identityKey !== '') adminAuthSeen.set(identityKey, aid);
 
-		const email = asString(row.email).trim();
+		const rawEmail = asString(row.email).trim();
+		const email =
+			rawEmail === '' ? `legacy-admin-${aid}@imported.invalid` : rawEmail;
 		const emailKey = email.toLowerCase();
-		if (adminEmailsSeen.has(emailKey)) {
+		if (rawEmail !== '' && adminEmailsSeen.has(emailKey)) {
 			addAnomaly(
 				ctx,
 				'sb_admins',

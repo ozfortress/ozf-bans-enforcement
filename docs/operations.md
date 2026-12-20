@@ -4,7 +4,8 @@
 
 - `GET /healthz` checks MariaDB and, when `RUN_STARTUP_RUNTIME=1`, that the Discord worker is running. In production it returns `503` if the database or worker is unhealthy.
 - `GET /readyz` checks MariaDB and reports optional Redis status (`ok`, `unavailable`, or `not_configured`). Redis outage does not take the app down; API calls fall back to MariaDB and the in-memory limiter.
-- Startup logs emit structured JSON events (`runtime.migrations_ready`, `runtime.legacy_dump_imported`, `runtime.legacy_import_complete`, `runtime.bootstrap_admin_updated`, `runtime.started`). They never include database URLs, secrets, dump rows, or PII.
+- Startup logs emit structured JSON events (`runtime.migrations_ready`, `runtime.legacy_dump_imported`, `runtime.legacy_import_complete`, `runtime.bootstrap_admin_updated`, `runtime.legacy_admin_repair`, `runtime.started`). They never include database URLs, secrets, dump rows, or PII.
+- The one-time `legacy-admin-repair` startup step reconciles admins missing from an earlier import where legacy blank emails were treated as duplicates. It assigns deterministic `legacy-admin-<aid>@imported.invalid` placeholders and records a migration-run marker so it never repeats or resurrects intentionally deleted admins.
 - Coolify application logs contain no secret values because environment variables are marked hidden/shown-once and runtime logs contain only event/status fields.
 
 ## Staff workflows

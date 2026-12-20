@@ -24,6 +24,28 @@ import { E2E_ACCOUNTS, E2E_DB } from './e2e-config';
 
 type AccountKey = keyof typeof E2E_ACCOUNTS;
 
+export async function setE2eSetting(key: string, value: string): Promise<void> {
+	const connection = await mysql.createConnection({
+		host: E2E_DB.host,
+		port: E2E_DB.port,
+		user: E2E_DB.user,
+		password: E2E_DB.password,
+		database: E2E_DB.database,
+		timezone: 'Z'
+	});
+	try {
+		await connection.query("SET time_zone = '+00:00'");
+		await connection.query(
+			`INSERT INTO settings (\`key\`, \`value\`, is_secret, created_at, updated_at)
+			 VALUES (?, ?, 0, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))
+			 ON DUPLICATE KEY UPDATE \`value\` = VALUES(\`value\`), updated_at = UTC_TIMESTAMP(3)`,
+			[key, value]
+		);
+	} finally {
+		await connection.end();
+	}
+}
+
 export async function resetE2eAccounts(): Promise<void> {
 	const connection = await mysql.createConnection({
 		host: E2E_DB.host,

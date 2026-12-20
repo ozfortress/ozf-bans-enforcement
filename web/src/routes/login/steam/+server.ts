@@ -21,5 +21,11 @@ export const GET: RequestHandler = async ({ cookies, url }) => {
 		realm: steamRealm(runtime, url),
 		state: state.state
 	});
-	throw redirect(302, loginUrl);
+	return new Response(null, {
+		status: 302,
+		headers: {
+			Location: loginUrl,
+			'Cache-Control': 'no-store'
+		}
+	});
 };
