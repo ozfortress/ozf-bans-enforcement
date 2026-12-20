@@ -14,6 +14,8 @@ Coverage is checked by `node scripts/check-docs.mjs` (or `pnpm check:docs` at th
 
 ## Scope boundary
 
+**2026-12-20 deployment scope:** this delivery is a staff-only panel with a public ban-check API. Public ban/comms browse pages, public submissions, appeals/protests, public comments, and required SMTP features were dropped by the owner for this deployment. Rows below retain the broader parity analysis; where a row says `implement` for one of those dropped public areas, the deployment scope above controls. The root page and all admin screens require staff login; only `/api/v1/*` is public.
+
 Excluded per user: multi-mod administration (`sb_mods`, mod icons), RCON console and RCON-backed player commands, map previews and map image uploads, server registration, server list and status, server groups, server admin mapping, kickit, blockit, and all server querying. The enforcement plugin subscribes to the public API without registration, so no server inventory exists in the new suite.
 
 Replaced: the multi-theme directory picker (`config.theme`, the settings Themes section, `system.sel_theme`, `system.apply_theme`) becomes a responsive light/dark toggle plus configurable branding (site title and logo). Imported theme value is archived and not used to load a theme directory.
