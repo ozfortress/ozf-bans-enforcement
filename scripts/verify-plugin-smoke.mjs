@@ -353,7 +353,15 @@ async function waitForRcon({ port, password, containerName, timeoutMs }) {
 			lastError = error;
 		}
 		if (!containerIsRunning(containerName)) {
-			throw new Error("server container exited before RCON became ready");
+			const state = runDocker(
+				["inspect", "--format", "{{.State.ExitCode}}|{{.State.OOMKilled}}|{{.State.Error}}", containerName],
+				{ allowFailure: true, timeoutMs: 20_000 }
+			).output.trim();
+			const logs = runDocker(["logs", "--tail", "80", containerName], {
+				allowFailure: true,
+				timeoutMs: 20_000
+			}).output.trim();
+			throw new Error(`server container exited before RCON became ready (state=${state}):\n${logs.slice(-1600)}`);
 		}
 		await sleep(1_500);
 	}
@@ -420,6 +428,7 @@ async function runContainerSmoke(options) {
 				"linux/amd64",
 				"-p",
 				"127.0.0.1::27015",
+				"--shm-size=1g",
 				"--entrypoint",
 				"/bin/bash",
 				image,
