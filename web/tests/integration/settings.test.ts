@@ -161,7 +161,7 @@ describe.skipIf(!servicesEnabled)('settings, reasons, and duration presets', () 
 		expect(all['banlist.bansperpage']).toBe(100);
 		expect(all['config.enablepubliccomments']).toBe(false);
 		expect(all['config.enableprotest']).toBe(false);
-		expect(all['config.enablesubmit']).toBe(true);
+		expect(all['config.enablesubmit']).toBe(false);
 		expect(all['config.enablecomms']).toBe(true);
 		expect(all['config.enablesteamlogin']).toBe(false);
 		expect(all['banlist.hideplayerips']).toBe(true);
@@ -177,7 +177,7 @@ describe.skipIf(!servicesEnabled)('settings, reasons, and duration presets', () 
 		expect(publicSettings.pagination).toBe(100);
 		expect(publicSettings.featureFlags.publicComments).toBe(false);
 		expect(publicSettings.featureFlags.protests).toBe(false);
-		expect(publicSettings.featureFlags.submissions).toBe(true);
+		expect(publicSettings.featureFlags.submissions).toBe(false);
 		expect(publicSettings.featureFlags.comms).toBe(true);
 
 		const reasons = await listBanReasons(db);
@@ -661,7 +661,7 @@ describe.skipIf(!servicesEnabled)('settings, reasons, and duration presets', () 
 		expect(defaults).toMatchObject({
 			publicComments: false,
 			protests: false,
-			submissions: true,
+			submissions: false,
 			comms: true,
 			steamLogin: false,
 			steamApiKeyConfigured: false,
@@ -670,7 +670,7 @@ describe.skipIf(!servicesEnabled)('settings, reasons, and duration presets', () 
 		});
 		await expectConfigError(svc.assertFeatureEnabled('protests'), 'feature.disabled', 403);
 		await expectConfigError(svc.assertFeatureEnabled('publicComments'), 'feature.disabled', 403);
-		await svc.assertFeatureEnabled('submissions');
+		await expectConfigError(svc.assertFeatureEnabled('submissions'), 'feature.disabled', 403);
 		await svc.assertFeatureEnabled('comms');
 
 		await svc.update(OWNER, {

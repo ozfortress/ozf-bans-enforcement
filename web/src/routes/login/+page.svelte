@@ -87,8 +87,6 @@
 	{/if}
 
 	<p class="text-sm">
-		<a href="/lost-password" class="font-medium text-sky-700 underline" data-testid="lost-password-link">
-			Forgot your password?
-		</a>
+		Password resets are issued by an owner from <a href="/login" class="font-medium text-sky-700 underline">Admin → Admins</a>.
 	</p>
 </main>

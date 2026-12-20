@@ -53,7 +53,7 @@ const DEFAULT_SETTINGS: ReadonlyArray<[key: string, value: string, secret?: bool
 	['config.exportpublic', '0'],
 	['config.enablepubliccomments', '0'],
 	['config.enableprotest', '0'],
-	['config.enablesubmit', '1'],
+	['config.enablesubmit', '0'],
 	['config.enablesteamlogin', '0'],
 	['steam.api_key', '', true],
 	['config.enablecomms', '1'],
