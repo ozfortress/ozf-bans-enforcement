@@ -288,6 +288,15 @@ describe('Discord embed payload redaction', () => {
 		expect(fields.Admin).toContain('Safe Admin');
 		expect(fields.Admin).toContain('[redacted]');
 		expect(sanitizeDiscordDisplayName('192.0.2.44')).not.toContain('192.0.2.44');
+		expect(sanitizeDiscordDisplayName('Player-192.0.2.55')).toBe('[redacted]');
+		expect(sanitizeDiscordDisplayName('Admin_198.51.100.77')).toBe('[redacted]');
+		expect(sanitizeDiscordDisplayName('192.0.2.55-host')).toBe('[redacted]');
+		expect(sanitizeDiscordDisplayName('SafePlayer-192.0.2.55-Name')).toBe(
+			'[redacted]'
+		);
+		expect(sanitizeDiscordDisplayName('Sk-0123456789abcdef0123456789abcdef-Name')).toBe(
+			'[redacted]'
+		);
 		expect(sanitizeDiscordDisplayName('player@example.test')).not.toContain('example.test');
 		expect(sanitizeDiscordDisplayName(bcrypt)).not.toContain('$2y$');
 		expect(sanitizeDiscordDisplayName('Safe Player')).toBe('Safe Player');
@@ -310,6 +319,9 @@ describe('Discord embed payload redaction', () => {
 			'mailto:admin@example.com',
 			'/api/webhooks/9/body-token-secret',
 			'198.51.100.77',
+			'Player-192.0.2.55',
+			'Admin_198.51.100.77',
+			'192.0.2.55-host',
 			bcrypt
 		];
 		for (const sensitive of sensitiveValues) {

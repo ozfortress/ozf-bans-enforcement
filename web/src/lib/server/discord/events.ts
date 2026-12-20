@@ -114,14 +114,18 @@ function sanitizeText(value: unknown, maxLength: number): string {
 /** Allowlisted display token: Unicode letters/numbers/marks/emoji plus safe name punctuation. */
 const SAFE_DISPLAY_TOKEN = /^[\p{L}\p{N}\p{M}\p{So}_][\p{L}\p{N}\p{M}\p{So}._'-]*$/u;
 const DOTTED_NUMERIC = /^(?:\d{1,3}\.){1,3}\d{1,3}$/;
+const EMBEDDED_DOTTED_NUMERIC = /\d{1,3}(?:\.\d{1,3}){2,3}/;
 const LONG_HEX = /^[0-9a-fA-F]{32,}$/;
+const EMBEDDED_LONG_HEX = /[0-9a-fA-F]{32,}/;
 
 function isSafeDisplayToken(token: string): boolean {
 	if (!SAFE_DISPLAY_TOKEN.test(token)) return false;
 	const core = token.replace(/^['._-]+|['._-]+$/g, '');
 	if (core === '') return false;
 	if (DOTTED_NUMERIC.test(core)) return false;
+	if (EMBEDDED_DOTTED_NUMERIC.test(token)) return false;
 	if (LONG_HEX.test(core)) return false;
+	if (EMBEDDED_LONG_HEX.test(token)) return false;
 	return true;
 }
 
