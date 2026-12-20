@@ -189,7 +189,7 @@ describe.skipIf(!servicesEnabled)('SMTP mail, lost-password, notifications, and 
 			'smtp.pass': SYNTHETIC_SMTP_PASSWORD,
 			'smtp.verify_peer': false,
 			'config.mail.from_email': 'no-reply@ozf-bans.test',
-			'config.mail.from_name': 'Ozfortress Bans Test',
+			'config.mail.from_name': 'ozfortress bans Test',
 			...overrides
 		});
 	}
@@ -371,7 +371,7 @@ describe.skipIf(!servicesEnabled)('SMTP mail, lost-password, notifications, and 
 		const sent = await mail.sendTestEmail(authorized, { to: directRecipient });
 		expect(sent).toEqual({ sent: true });
 		const detail = await waitForMessageWithSubject(directRecipient, 'SMTP test');
-		expect(detail.Subject).toContain('Ozfortress Bans');
+		expect(detail.Subject).toContain('ozfortress bans');
 		expect(detail.From.Address).toBe('no-reply@ozf-bans.test');
 		expect(detail.To.map((entry) => entry.Address)).toEqual([directRecipient]);
 		expect(detail.Text).toContain('test email');

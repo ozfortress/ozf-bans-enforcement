@@ -4,7 +4,6 @@
 	import { page } from '$app/state';
 	import favicon from '#lib/assets/favicon.svg';
 	import Icon from '#lib/components/Icon.svelte';
-	import BrandMark from '#lib/components/BrandMark.svelte';
 	import type { LayoutProps } from './$types';
 
 	interface NavItem {
@@ -190,11 +189,12 @@
 					class="brand-lockup"
 					aria-label="ozfortress bans — staff panel"
 				>
-					<BrandMark size={38} />
-					<span class="brand-copy">
-						<span class="brand-name">ozfortress</span>
-						<span class="brand-sub">bans</span>
-					</span>
+					<img
+						src="/brand/ozfortress-full.svg"
+						alt="ozfortress"
+						class="brand-wordmark"
+					/>
+					<span class="brand-sub">bans</span>
 				</a>
 				<button
 					type="button"

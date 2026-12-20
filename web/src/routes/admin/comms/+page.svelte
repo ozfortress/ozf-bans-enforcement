@@ -1,5 +1,7 @@
 <script lang="ts">
 	import Icon from '#lib/components/Icon.svelte';
+	import SteamId from '#lib/components/SteamId.svelte';
+	import SteamProfile from '#lib/components/SteamProfile.svelte';
 	import type { PageProps } from './$types';
 
 	type FormResult = { error?: string; code?: string; success?: string; action?: string } | null;
@@ -175,9 +177,9 @@
 					{#each data.rows as row (row.id)}
 						<tr data-testid={`comm-row-${row.id}`}>
 							<td><a href={`/admin/comms/${row.id}`} class="mono">#{row.id}</a></td>
-							<td><span class="cell-strong">{row.playerName}</span></td>
+							<td><SteamProfile name={row.playerName} steamId={row.steamId} class="cell-strong" /></td>
 							<td><span class="cell-muted">{row.commType}</span></td>
-							<td><span class="cell-mono">{row.steamId}</span></td>
+							<td><SteamId steamId={row.steamId} name={row.playerName} class="cell-mono" /></td>
 							<td><span class="cell-truncate" title={row.reason}>{row.reason}</span></td>
 							<td><span class="status-pill status-{row.status}">{row.status}</span></td>
 							<td>

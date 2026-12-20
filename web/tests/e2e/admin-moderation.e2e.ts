@@ -159,10 +159,10 @@ test('staff creates an IP end-date ban and comms block, configures a Discord web
 
 	await page.goto('/admin/settings');
 	const settingsForm = page.getByTestId('settings-form');
-	await page.getByTestId('setting-site.title').fill('Ozfortress Bans E2E');
+	await page.getByTestId('setting-site.title').fill('ozfortress bans E2E');
 	await page.getByTestId('settings-submit').click();
 	await expect(page.getByTestId('settings-success')).toContainText('Settings saved');
-	await page.getByTestId('setting-site.title').fill('Ozfortress Bans');
+	await page.getByTestId('setting-site.title').fill('ozfortress bans');
 	await page.getByTestId('settings-submit').click();
 	await expect(page.getByTestId('settings-success')).toContainText('Settings saved');
 	await expect(page.locator('main')).toContainText('SMTP is optional');

@@ -10,9 +10,9 @@
 <PublicShell active="home">
 	<header class="site-heading">
 		<div>
-			<h1 class="site-title">Ozfortress bans</h1>
+			<h1 class="site-title">ozfortress bans</h1>
 			<p class="site-lead">
-				Active ban records and the public ban-check API for the Ozfortress community.
+				Active ban records and the public ban-check API for the ozfortress community.
 			</p>
 		</div>
 	</header>

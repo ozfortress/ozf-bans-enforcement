@@ -139,7 +139,11 @@ test('public home promotes the API and the API documentation is anonymous', asyn
 	request
 }) => {
 	await page.goto('/');
-	await expect(page.locator('h1')).toHaveText('Ozfortress bans');
+	await expect(page.locator('h1')).toHaveText('ozfortress bans');
+	await expect(page.locator('.site-header .brand-wordmark-light')).toHaveAttribute(
+		'src',
+		'/brand/ozfortress-full-mono.svg'
+	);
 	await expect(page.getByTestId('public-nav-bans')).toHaveAttribute('href', '/bans');
 	await expect(page.getByTestId('public-nav-api')).toHaveAttribute('href', '/api');
 	await expect(page.getByTestId('home-api-docs-link')).toHaveAttribute('href', '/api');
@@ -178,6 +182,20 @@ test('public ban list shows active bans with admins and IP details withheld', as
 	await expect(page.getByTestId('public-ban-list')).not.toContainText('Removed Player');
 	await expect(page.getByTestId('public-ban-list')).not.toContainText('hidden removal reason');
 
+	const steamRow = page
+		.getByTestId('public-ban-list')
+		.locator('tbody tr')
+		.filter({ hasText: 'E2E Public Steam Player' });
+	await expect(steamRow.getByTestId('steam-profile-link')).toHaveAttribute(
+		'href',
+		'https://steamcommunity.com/profiles/76561199999999101'
+	);
+	await expect(steamRow.getByTestId('steam-profile-link')).toHaveAttribute('target', '_blank');
+	await expect(steamRow.getByTestId('steam-profile-id-link')).toHaveAttribute(
+		'href',
+		'https://steamcommunity.com/profiles/76561199999999101'
+	);
+
 	const html = await page.content();
 	for (const secret of [
 		ADMIN_USERNAME,
@@ -190,6 +208,31 @@ test('public ban list shows active bans with admins and IP details withheld', as
 	]) {
 		expect(html, `public ban list HTML leaks ${secret}`).not.toContain(secret);
 	}
+});
+
+test('copy SteamID dialog offers all three SteamID formats', async ({ page, context }) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	await page.goto('/bans?search=E2E%20Public');
+	const row = page
+		.getByTestId('public-ban-list')
+		.locator('tbody tr')
+		.filter({ hasText: 'E2E Public Steam Player' });
+	await row.getByTestId('steam-copy-open').click();
+	const dialog = row.getByTestId('steam-copy-dialog');
+	await expect(dialog).toBeVisible();
+	await expect(dialog).toContainText('76561199999999101');
+	await expect(dialog).toContainText('STEAM_0:1:1019866686');
+	await expect(dialog).toContainText('[U:1:2039733373]');
+
+	await dialog.getByTestId('steam-copy-steam2').click();
+	await expect(dialog.getByTestId('steam-copy-steam2')).toHaveText('Copied');
+	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('STEAM_0:1:1019866686');
+	await dialog.getByTestId('steam-copy-steam3').click();
+	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('[U:1:2039733373]');
+	await dialog.getByTestId('steam-copy-steam64').click();
+	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('76561199999999101');
+	await dialog.getByTestId('steam-copy-close').click();
+	await expect(dialog).toHaveCount(0);
 });
 
 test('public ban list never matches an IP address in search', async ({ page }) => {

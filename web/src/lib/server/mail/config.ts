@@ -11,7 +11,7 @@ import { SettingsService, type SettingsEnv } from '../settings/service';
 
 export const DEFAULT_SMTP_PORT = 587;
 export const FALLBACK_FROM_EMAIL = 'no-reply@ozf-bans.local';
-export const FALLBACK_FROM_NAME = 'Ozfortress Bans';
+export const FALLBACK_FROM_NAME = 'ozfortress bans';
 
 export interface SmtpConfig {
 	host: string;

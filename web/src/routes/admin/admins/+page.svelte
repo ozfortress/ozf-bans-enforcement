@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Icon from '#lib/components/Icon.svelte';
+	import SteamId from '#lib/components/SteamId.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -124,7 +125,13 @@
 									{/if}
 								</td>
 								<td>{admin.email ?? 'hidden'}</td>
-								<td class="cell-mono">{admin.steamId ?? ''}</td>
+								<td class="cell-mono">
+									{#if admin.steamId}
+										<SteamId steamId={admin.steamId} name={admin.username} />
+									{:else}
+										<span class="cell-muted">—</span>
+									{/if}
+								</td>
 								<td>{admin.groups.map((group) => group.name).join(', ')}</td>
 								<td class="cell-muted">{admin.effectiveCapabilities.join(', ')}</td>
 								<td class="mono">{admin.immunity}</td>

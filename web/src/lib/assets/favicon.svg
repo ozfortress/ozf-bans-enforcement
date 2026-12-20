@@ -1,6 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-	<rect x="2" y="2" width="60" height="60" rx="16" fill="#e5542b" />
-	<path d="M40.5 16.8a18.5 18.5 0 1 0 7 22" fill="none" stroke="#10161c" stroke-width="6" stroke-linecap="round" />
-	<path d="M16.5 47.5 47.5 16.5" fill="none" stroke="#10161c" stroke-width="6" stroke-linecap="square" />
-	<circle cx="32" cy="32" r="4.2" fill="#10161c" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+	<rect width="64" height="64" rx="14" fill="#181617" />
+	<g transform="translate(5 15) scale(0.06396)">
+		<path fill="#fff" d="M766.84,867V332.59H1021.9V412.2H858.25V549.32H980.62v79.61H858.25V867Z" transform="translate(-177.58 -332.59)" />
+		<path fill="#00abba" d="M177.58,466c0-73.2,43.06-132.76,136.35-132.76S450.27,392.84,450.27,466V733c0,73.2-43,132.76-136.34,132.76S177.58,806.19,177.58,733Zm89,264.8c0,38.75,11.49,57.41,47.37,57.41s47.36-18.66,47.36-57.41V468.19c0-38.75-11.48-57.41-47.36-57.41s-47.37,18.66-47.37,57.41Z" transform="translate(-177.58 -332.59)" />
+		<path fill="#00abba" d="M498.35,412.73V333H733.73v87.11L570.11,786.27H733.73V866H478.26V778.89L644,412.73Z" transform="translate(-177.58 -332.59)" />
+	</g>
 </svg>

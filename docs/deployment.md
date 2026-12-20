@@ -1,6 +1,6 @@
 # Deployment
 
-The Ozfortress Bans suite is a SvelteKit monolith with a staff moderation panel, an anonymous active-ban list at `/bans`, API documentation at `/api`, and a public ban-check API for the enforcement plugin. It runs as one Node 24 container on Coolify server `sterling` in project **Sourcebans**, environment **production**.
+The ozfortress bans suite is a SvelteKit monolith with a staff moderation panel, an anonymous active-ban list at `/bans`, API documentation at `/api`, and a public ban-check API for the enforcement plugin. It runs as one Node 24 container on Coolify server `sterling` in project **Sourcebans**, environment **production**.
 
 ## Runtime
 

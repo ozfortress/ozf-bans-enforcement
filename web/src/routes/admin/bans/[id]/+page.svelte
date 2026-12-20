@@ -1,5 +1,7 @@
 <script lang="ts">
 	import Icon from '#lib/components/Icon.svelte';
+	import SteamId from '#lib/components/SteamId.svelte';
+	import SteamProfile from '#lib/components/SteamProfile.svelte';
 	import type { PageProps } from './$types';
 
 	type FormResult = { error?: string; code?: string; success?: string; action?: string } | null;
@@ -18,7 +20,7 @@
 		<div class="page-header-copy">
 			<h1 class="page-title">Ban #{data.record.id}</h1>
 			<p class="page-subtitle">
-				{data.record.playerName}
+				<SteamProfile name={data.record.playerName} steamId={data.record.steamId} />
 				<span class="status-pill status-{data.record.status}">{data.record.status}</span>
 			</p>
 		</div>
@@ -56,7 +58,13 @@
 		<dl class="detail-grid">
 			<div class="detail-item">
 				<dt>Target</dt>
-				<dd class="mono">{data.record.targetType === 'ip' ? data.record.playerIp : data.record.steamId}</dd>
+				<dd class="mono">
+					{#if data.record.targetType === 'ip'}
+						{data.record.playerIp}
+					{:else}
+						<SteamId steamId={data.record.steamId} name={data.record.playerName} />
+					{/if}
+				</dd>
 			</div>
 			<div class="detail-item">
 				<dt>Type</dt>
@@ -279,7 +287,7 @@
 			<div class="panel-header">
 				<div class="panel-heading">
 					<h2 id="ban-history-heading" class="panel-title">Player history</h2>
-					<p class="panel-note mono">{data.history.steamId}</p>
+					<div class="panel-note"><SteamId steamId={data.history.steamId} /></div>
 				</div>
 			</div>
 			<div class="history-grid">

@@ -28,7 +28,7 @@ function boundedText(value: unknown, max = 500): string {
 
 function appTitle(value: string | undefined): string {
 	const title = boundedText(value, 128);
-	return title || 'Ozfortress Bans';
+	return title || 'ozfortress bans';
 }
 
 export function buildPasswordResetMessage(

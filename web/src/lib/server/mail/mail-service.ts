@@ -198,7 +198,7 @@ export class MailService {
 			const service = new SettingsService(db, { clock: this.clock, env: this.env });
 			return await service.get('site.title');
 		} catch {
-			return 'Ozfortress Bans';
+			return 'ozfortress bans';
 		}
 	}
 

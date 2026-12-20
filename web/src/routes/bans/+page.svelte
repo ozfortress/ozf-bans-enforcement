@@ -1,6 +1,8 @@
 <script lang="ts">
 	import Icon from '#lib/components/Icon.svelte';
 	import PublicShell from '#lib/components/PublicShell.svelte';
+	import SteamId from '#lib/components/SteamId.svelte';
+	import SteamProfile from '#lib/components/SteamProfile.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -87,8 +89,16 @@
 					{#each data.rows as row (row.id)}
 						<tr data-testid={`public-ban-row-${row.id}`}>
 							<td class="mono">#{row.id}</td>
-							<td><span class="cell-strong">{row.playerName}</span></td>
-							<td><span class="cell-mono">{row.target}</span></td>
+							<td>
+								<SteamProfile name={row.playerName} steamId={row.steamId} class="cell-strong" />
+							</td>
+							<td>
+								{#if row.steamId}
+									<SteamId steamId={row.steamId} name={row.playerName} class="cell-mono" />
+								{:else}
+									<span class="cell-mono">{row.target}</span>
+								{/if}
+							</td>
 							<td>
 								<span class="cell-truncate" title={row.reason}>{row.reason}</span>
 							</td>

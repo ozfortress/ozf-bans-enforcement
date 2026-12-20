@@ -341,7 +341,7 @@ describe('Discord embed payload redaction', () => {
 		);
 		for (const safe of [
 			'Synthetic Player',
-			'Ozfortress Admin',
+			'ozfortress Admin',
 			'名字',
 			'Player_1',
 			"O'Brien",

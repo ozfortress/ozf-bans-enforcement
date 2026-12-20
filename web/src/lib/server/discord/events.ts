@@ -259,7 +259,7 @@ export function buildDiscordTestPayload(input: {
 	return {
 		embeds: [
 			{
-				title: 'Ozfortress Bans webhook test',
+				title: 'ozfortress bans webhook test',
 				color: 0x2f9e44,
 				fields: [
 					{ name: 'Event', value: 'webhook.test', inline: true },

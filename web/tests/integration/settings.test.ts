@@ -154,10 +154,10 @@ describe.skipIf(!servicesEnabled)('settings, reasons, and duration presets', () 
 	it('seeds defaults: site settings, flags, 8 legacy reasons, and 7 timed presets', async () => {
 		const svc = service();
 		const all = await svc.getAll();
-		expect(all['site.title']).toBe('Ozfortress Bans');
+		expect(all['site.title']).toBe('ozfortress bans');
 		expect(all['site.timezone']).toBe('Australia/Sydney');
 		expect(all['config.dateformat']).toBe('Y-m-d H:i');
-		expect(all['dash.intro.title']).toBe('Ozfortress Ban List');
+		expect(all['dash.intro.title']).toBe('ozfortress ban list');
 		expect(all['banlist.bansperpage']).toBe(100);
 		expect(all['config.enablepubliccomments']).toBe(false);
 		expect(all['config.enableprotest']).toBe(false);
@@ -172,7 +172,7 @@ describe.skipIf(!servicesEnabled)('settings, reasons, and duration presets', () 
 		expect(all['steam.api_key']).toBe('');
 
 		const publicSettings = await svc.getPublicSettings();
-		expect(publicSettings.title).toBe('Ozfortress Bans');
+		expect(publicSettings.title).toBe('ozfortress bans');
 		expect(publicSettings.timezone).toBe('Australia/Sydney');
 		expect(publicSettings.pagination).toBe(100);
 		expect(publicSettings.featureFlags.publicComments).toBe(false);
@@ -223,7 +223,7 @@ describe.skipIf(!servicesEnabled)('settings, reasons, and duration presets', () 
 			400
 		);
 		// Validation failures before any write leave defaults and no audit rows.
-		expect((await svc.getAll())['site.title']).toBe('Ozfortress Bans');
+		expect((await svc.getAll())['site.title']).toBe('ozfortress bans');
 		expect(await auditRows()).toHaveLength(0);
 	});
 
@@ -244,7 +244,7 @@ describe.skipIf(!servicesEnabled)('settings, reasons, and duration presets', () 
 			const error = await expectConfigError(svc.update(OWNER, patch), code, 400);
 			expect(error.code).toBe(code);
 		}
-		expect((await svc.getAll())['site.title']).toBe('Ozfortress Bans');
+		expect((await svc.getAll())['site.title']).toBe('ozfortress bans');
 		expect((await svc.getAll())['config.enableprotest']).toBe(false);
 		expect((await svc.getAll())['banlist.bansperpage']).toBe(100);
 		expect(await auditRows()).toHaveLength(0);
@@ -268,7 +268,7 @@ describe.skipIf(!servicesEnabled)('settings, reasons, and duration presets', () 
 		for (const { patch } of cases) {
 			await expectConfigError(svc.update(viewer, patch), 'auth.forbidden', 403);
 		}
-		expect((await svc.getAll())['site.title']).toBe('Ozfortress Bans');
+		expect((await svc.getAll())['site.title']).toBe('ozfortress bans');
 
 		const audits = await auditRows();
 		expect(audits).toHaveLength(cases.length);
@@ -622,7 +622,7 @@ describe.skipIf(!servicesEnabled)('settings, reasons, and duration presets', () 
 		);
 
 		// Nothing changed.
-		expect((await svc.getAll())['site.title']).toBe('Ozfortress Bans');
+		expect((await svc.getAll())['site.title']).toBe('ozfortress bans');
 		expect((await listBanReasons(db)).some((row) => row.label === 'Unauthorized reason')).toBe(
 			false
 		);

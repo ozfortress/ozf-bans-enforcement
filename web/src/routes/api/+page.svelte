@@ -162,7 +162,7 @@
 					</div>
 				</div>
 				<p class="panel-note">
-					The Ozfortress enforcement plugin and other server tools can call this endpoint
+					The ozfortress enforcement plugin and other server tools can call this endpoint
 					directly over HTTPS. No server registration or database access is required.
 				</p>
 			</section>

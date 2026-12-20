@@ -43,7 +43,7 @@ const LOCK_NAME = 'ozf_bans_schema_migrate';
 const LOCK_TIMEOUT_SECONDS = 30;
 
 const DEFAULT_SETTINGS: ReadonlyArray<[key: string, value: string, secret?: boolean]> = [
-	['site.title', 'Ozfortress Bans'],
+	['site.title', 'ozfortress bans'],
 	['site.timezone', 'Australia/Sydney'],
 	['config.timezone', 'Australia/Sydney'],
 	['config.dateformat', 'Y-m-d H:i'],
@@ -67,12 +67,12 @@ const DEFAULT_SETTINGS: ReadonlyArray<[key: string, value: string, secret?: bool
 	['auth.maxlife', '1440'],
 	['auth.maxlife.remember', '10080'],
 	['auth.maxlife.steam', '10080'],
-	['dash.intro.title', 'Ozfortress Ban List'],
+	['dash.intro.title', 'ozfortress ban list'],
 	['dash.intro.text', ''],
-	['template.title', 'Ozfortress Bans'],
+	['template.title', 'ozfortress bans'],
 	['template.logo', ''],
 	['config.mail.from_email', ''],
-	['config.mail.from_name', 'Ozfortress Bans'],
+	['config.mail.from_name', 'ozfortress bans'],
 	['smtp.host', ''],
 	['smtp.port', '587'],
 	['smtp.user', ''],

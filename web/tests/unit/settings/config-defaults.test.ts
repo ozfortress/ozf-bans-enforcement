@@ -32,7 +32,7 @@ describe('settings catalog and validation', () => {
 	it('has unique canonical keys and documented defaults', () => {
 		const keys = SETTING_DEFINITIONS.map((definition) => definition.key);
 		expect(new Set(keys).size).toBe(keys.length);
-		expect(DEFAULT_SETTINGS_STORED['site.title']).toBe('Ozfortress Bans');
+		expect(DEFAULT_SETTINGS_STORED['site.title']).toBe('ozfortress bans');
 		expect(DEFAULT_SETTINGS_STORED['site.timezone']).toBe('Australia/Sydney');
 		expect(DEFAULT_SETTINGS_STORED['config.dateformat']).toBe('Y-m-d H:i');
 		expect(DEFAULT_SETTINGS_STORED['banlist.bansperpage']).toBe('100');

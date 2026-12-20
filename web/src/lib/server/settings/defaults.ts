@@ -77,7 +77,7 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
 		key: 'site.title',
 		group: 'site',
 		type: 'string',
-		defaultValue: 'Ozfortress Bans',
+		defaultValue: 'ozfortress bans',
 		description: 'Site title used in branding and page titles.',
 		maxLength: 128,
 		env: ['SITE_TITLE'],
@@ -97,7 +97,7 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
 		key: 'dash.intro.title',
 		group: 'site',
 		type: 'string',
-		defaultValue: 'Ozfortress Ban List',
+		defaultValue: 'ozfortress ban list',
 		description: 'Dashboard intro heading.',
 		allowEmpty: true,
 		maxLength: 255
@@ -352,7 +352,7 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
 		key: 'config.mail.from_name',
 		group: 'smtp',
 		type: 'string',
-		defaultValue: 'Ozfortress Bans',
+		defaultValue: 'ozfortress bans',
 		description: 'From display name for outgoing mail.',
 		allowEmpty: true,
 		maxLength: 128,
@@ -388,7 +388,7 @@ export const SETTING_ALIASES: Readonly<Record<string, SettingKey>> = {
 
 /** Legacy defaults for the mirrored alias rows (same as canonical defaults). */
 export const SETTING_ALIAS_DEFAULTS: Readonly<Record<string, string>> = {
-	'template.title': 'Ozfortress Bans',
+	'template.title': 'ozfortress bans',
 	'config.timezone': 'Australia/Sydney'
 };
 

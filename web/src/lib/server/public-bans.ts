@@ -11,6 +11,7 @@ export const PUBLIC_BAN_TARGET_HIDDEN = 'IP withheld';
 export interface PublicBanRow {
 	readonly id: number;
 	readonly playerName: string;
+	readonly steamId: string | null;
 	readonly target: string;
 	readonly reason: string;
 	readonly isPermanent: boolean;
@@ -114,6 +115,7 @@ export async function listPublicBans(
 			return {
 				id: Number(row.id),
 				playerName: redactIpLiterals(row.playerName),
+				steamId: row.targetType === 'steam' && row.steamId ? row.steamId : null,
 				target:
 					row.targetType === 'steam' && row.steamId
 						? row.steamId

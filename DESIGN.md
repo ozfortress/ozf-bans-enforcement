@@ -1,8 +1,8 @@
-# Ozfortress Bans Design System — "Match Control"
+# ozfortress bans Design System — "Match Control"
 
 ## 0. Research Log
 
-- Embedded references: shortlisted `dashboard.md`, `linear.app.md`, and `editorial.md`; picked `taste-skill.md` + `dashboard.md` for its data hierarchy and modular information blocks, then adapted it away from glass/cloud styling toward warm paper + ink-rail surfaces so it reads as an Ozfortress competitive operations desk rather than a generic dark SaaS dashboard.
+- Embedded references: shortlisted `dashboard.md`, `linear.app.md`, and `editorial.md`; picked `taste-skill.md` + `dashboard.md` for its data hierarchy and modular information blocks, then adapted it away from glass/cloud styling toward clean neutral surfaces + charcoal rail so it reads as an ozfortress competitive operations desk rather than a generic dark SaaS dashboard.
 - Dribbble: skipped — no external visual-reference browsing was run; real before captures of every production page were inspected instead (`E:/ozf_bans_enhanced/.omo/evidence/ui-art-pass-2026-12-20/before/`).
 - Lazyweb: skipped — the product surface is an existing internal moderation tool with observable real screens, not a greenfield consumer product.
 - StyleGallery: read `layout-skill.md`; app shell uses the `fixed-sidenav-shell` primitive on desktop and a collapsible sticky top bar on mobile.
@@ -11,7 +11,7 @@
 
 ## 1. Atmosphere & Identity
 
-A match-day control desk for Ozfortress staff: calm, exact, and ready to act. The page sits on warm paper in light mode and deep arena ink in dark mode, with a dark operations rail that never changes identity between themes. The signature is the **ban-ring mark** (an open ring cut by a diagonal) paired with condensed uppercase display type, small monospace identifiers, and a single ember signal colour used only for primary actions, active navigation, and the brand mark. No decorative glass, glow, gradient mesh, or invented proof.
+A match-day control desk for ozfortress staff: calm, exact, and ready to act. The page sits on clean light neutral surfaces in light mode and deep charcoal-ink in dark mode, with a charcoal operations rail that never changes identity between themes. Branding uses the official **OZFORTRESS wordmark** (`OZ` in the kit's teal `#00abba`, remainder in white or monochrome dark), paired with condensed uppercase display type, small monospace identifiers, and the kit's teal signal colour used only for primary actions, active navigation, and links. No decorative glass, glow, gradient mesh, or invented proof. The brand name is written lowercase **ozfortress** in copy and never title-cased.
 
 ## 2. Color
 
@@ -19,35 +19,35 @@ A match-day control desk for Ozfortress staff: calm, exact, and ready to act. Th
 
 | Role | Token | Light | Dark | Usage |
 |---|---|---|---|---|
-| Canvas | `--canvas` | `#f1eee5` | `#0b1117` | Page background |
-| Surface | `--surface` | `#fbf9f3` | `#111922` | Cards, tables, panels |
-| Surface raised | `--surface-raised` | `#ffffff` | `#16212c` | Inputs, raised controls, active rows |
-| Surface muted | `--surface-muted` | `#e8e3d7` | `#1c2834` | Table heads, toggles, inset wells |
-| Rail | `--rail` | `#121921` | `#0d131a` | Navigation rail in both themes |
-| Rail surface | `--rail-2` | `#1a232d` | `#15202a` | Rail hover/active wash, dividers |
-| Ink primary | `--ink` | `#151b22` | `#f0eee7` | Headings, body, table values |
-| Ink secondary | `--ink-soft` | `#34404c` | `#c2ccd5` | Support copy, labels on panels |
-| Muted | `--muted` | `#5f6b77` | `#8d9ba8` | Metadata, captions, placeholders |
-| Line | `--line` | `#d5cec0` | `#263341` | Borders, row rules, dividers |
-| Line strong | `--line-strong` | `#b4aa98` | `#3d4f61` | Input borders, stronger separation |
-| Brand | `--brand` | `#bd3b1b` | `#ff7045` | Primary actions, links, active nav text |
-| Brand hover | `--brand-hover` | `#9d2d13` | `#ff8b68` | Hover/pressed primary |
-| Brand ink | `--brand-ink` | `#fffaf6` | `#190d07` | Text on brand fill |
-| Brand wash | `--brand-soft` | `rgba(189,59,27,.11)` | `rgba(255,112,69,.14)` | Selected nav/row wash, owner badge |
-| Support/teal | `--accent` | `#0c665c` | `#5ac8b7` | Info details, link focus accents |
-| Support wash | `--accent-soft` | `#dcefeb` | `rgba(90,200,183,.13)` | Info notices, pills |
+| Canvas | `--canvas` | `#f2f5f6` | `#0c1215` | Page background |
+| Surface | `--surface` | `#fbfcfc` | `#121a1e` | Cards, tables, panels |
+| Surface raised | `--surface-raised` | `#ffffff` | `#172228` | Inputs, raised controls, active rows |
+| Surface muted | `--surface-muted` | `#e6edef` | `#1d2a30` | Table heads, toggles, inset wells |
+| Rail | `--rail` | `#181617` | `#181617` | Navigation rail in both themes (official ink) |
+| Rail surface | `--rail-2` | `#232120` | `#232120` | Rail hover/active wash, dividers |
+| Ink primary | `--ink` | `#181617` | `#f0f4f5` | Headings, body, table values |
+| Ink secondary | `--ink-soft` | `#354247` | `#c0cdd1` | Support copy, labels on panels |
+| Muted | `--muted` | `#58676d` | `#8d9da3` | Metadata, captions, placeholders |
+| Line | `--line` | `#d3dde0` | `#28373d` | Borders, row rules, dividers |
+| Line strong | `--line-strong` | `#7a8b91` | `#5a747c` | Input borders, stronger separation |
+| Brand | `--brand` | `#007b88` | `#22c9d6` | Primary actions, links, active nav text |
+| Brand hover | `--brand-hover` | `#00636e` | `#5eead4` | Hover/pressed primary |
+| Brand ink | `--brand-ink` | `#ffffff` | `#042327` | Text on brand fill |
+| Brand wash | `--brand-soft` | `rgba(0,171,186,.12)` | `rgba(0,171,186,.16)` | Selected nav/row wash, owner badge |
+| Support/teal | `--accent` | `#006f7a` | `#5edbe6` | Info details, link focus accents |
+| Support wash | `--accent-soft` | `#d9f1f3` | `rgba(94,219,230,.12)` | Info notices, pills |
 | Success | `--ok` | `#196a45` | `#6fdb9a` | Active/confirmed states |
 | Success wash | `--ok-soft` | `#ddefe5` | `rgba(111,219,154,.12)` | Success alerts, active pills |
 | Warning | `--warn` | `#81520a` | `#f1bd69` | Caution/expired states |
 | Warning wash | `--warn-soft` | `#f6ecd4` | `rgba(241,189,105,.13)` | Warning alerts, warning pills |
 | Danger | `--danger` | `#a12727` | `#ff8077` | Errors, destructive actions |
 | Danger wash | `--danger-soft` | `#f8e1df` | `rgba(255,128,119,.13)` | Error alerts, removal pills |
-| Focus | `--focus` | `#1a61c8` | `#82baff` | `:focus-visible` ring only |
-| Row hover | `--row-hover` | `#f4f0e6` | `#16202a` | Pointer hover on table rows/nav |
+| Focus | `--focus` | `#007b88` | `#5edbe6` | `:focus-visible` ring only |
+| Row hover | `--row-hover` | `#edf5f6` | `#172327` | Pointer hover on table rows/nav |
 
 ### Rules
 
-- The ember brand colour marks the one primary action, active navigation, and brand mark only. Status colours always pair with a text label and glyph/dot.
+- The official ozfortress teal (`#00abba`) drives brand wash and logo colour; the accessible darker/lighter `--brand` shades carry primary actions, links, and active nav. Status colours always pair with a text label and glyph/dot.
 - No decorative accent edge stripes or accent outlines; state is carried by tonal washes, text colour, and an icon.
 - Both modes are true tokens; the rail is always ink-dark so orientation is constant.
 
@@ -87,9 +87,9 @@ Rule: headings and display never exceed `6rem`; body measure is capped at `68ch`
 ## 5. Components
 
 ### Brand mark & wordmark
-- **Structure**: inline SVG ban-ring glyph inside a filled ink tile + condensed wordmark `ozfortress` and small `BANS // CONTROL` caption.
-- **Variants**: rail (light on dark), auth (larger on paper/ink), favicon.
-- **Motion**: none. **Accessibility**: mark `aria-hidden`, wordmark text remains real text.
+- **Structure**: official ozfortress full wordmark (`web/static/brand/ozfortress-full-mono.svg` in light, `ozfortress-full.svg` on dark surfaces/rail) plus a small lowercase `bans` caption. The favicon is derived from the official abbreviated `OZ` mark on the official ink tile.
+- **Variants**: public light (`ozfortress-full-mono.svg`), dark rail/public (`ozfortress-full.svg`), favicon (`web/src/lib/assets/favicon.svg`). Only these used assets are vendored from the supplied kit.
+- **Motion**: none. **Accessibility**: wordmark image carries alt `ozfortress`; the visible name is always lowercase `ozfortress` in copy.
 
 ### App shell
 - **Structure**: `div.app-frame` → `aside.rail` (brand, nav toggle, grouped nav, viewer/theme/logout footer) + `main.page` content from pages. Desktop rail sticky; mobile header compact.
@@ -156,7 +156,7 @@ Strategy: **borders + tonal layering**, with one soft card shadow for raised pan
 
 | ID | Screen / state | Gap in before baseline | Principle or rule broken | Fix | Proof |
 |---|---|---|---|---|---|
-| G1 | Global | Default Svelte favicon, no brand mark/wordmark, typography defaults to browser/sans stack | F4, B6 | Add ban-ring mark/favicon, bundled display/body/mono faces, tokens | Before/after home/login captures |
+| G1 | Global | Default Svelte favicon, no brand mark/wordmark, typography defaults to browser/sans stack | F4, B6 | Add official ozfortress wordmark/favicon, bundled display/body/mono faces, tokens | Before/after home/login captures |
 | G2 | App header/nav | Admin is a raw bulleted link list; no persistent orientation or mobile nav | B4, A8, F3 | Permission-aware rail shell with grouped nav, active state, mobile toggle | Captures at 1440/390 |
 | G3 | All pages | Flat white browser-default tables/forms/buttons; no panel hierarchy | E1, F2, B5 | Tokenized paper/ink surfaces, panels, buttons, fields, alerts | Captures both themes |
 | G4 | Lists | Status is raw text; IDs/dates not aligned; reason cells clip without design | E3, C2, F8 | Status pills with dot+label, mono IDs/timestamps, truncated reason cells, table wrappers | List captures + DOM check |
@@ -172,7 +172,7 @@ Strategy: **borders + tonal layering**, with one soft card shadow for raised pan
 
 - **Rendered evidence:** 54 fresh captures in `E:/ozf_bans_enhanced/.omo/evidence/ui-art-pass-2026-12-20/after/` covering home, login, login error, lost password, account, admin overview, bans + create-open + detail, comms + detail, reasons, settings, discord, admins, groups, audit, and owner at 1440 and 390 in light and dark, plus mobile nav open. Before set: `.../before/`.
 - **Browser checks:** zero console/page errors; zero page-level horizontal overflow at 390 and 320; theme switch cycles system → light → dark → system and persists `ozf-theme`; mobile nav toggles from hidden to visible; reduced-motion sets transition/animation duration to 0.01 ms; pointer/touch target probe found no targets under 24 px (ID table links are 32 px desktop, 44 px mobile).
-- **Contrast decisions:** body muted text is 5.17:1 on light surface and 6.23:1 on dark surface; brand ink on brand fill is 5.32:1 light / 6.95:1 dark; control borders were raised from 2.3:1 to 3.7:1 light and 1.9:1 to 3.55:1 dark so input and select edges meet 3:1.
+- **Contrast decisions (current palette):** muted body text is 5.71:1 on light surface and 6.28:1 on dark surface; brand ink on brand fill is 5.01:1 light / 8.15:1 dark; brand link text is 4.88:1 light / 8.72:1 dark; strong control borders are 3.45:1 light / 3.54:1 dark so input and select edges meet 3:1.
 - **Draft guard:** `check-draft-guard.ts` over 44 files: clean (no accent stripes, scaffold copy, emoji icons, or vanity tiles).
 - **Detect lint:** source pass reports one advisory — `codex-grid-background` on `.public-frame`. Accepted: the two-axis grid is the match-control mat backdrop, applied only to public/auth pages and never behind dense admin tables; it is a deliberate identity carrier, not decoration on content surfaces. Rendered detect CLI could not launch `Bun.WebView` on this Windows host; equivalent rendered checks are covered by the Playwright matrix and probes above.
 - **Gap ledger:** G1-G10 closed by the after captures and probes above; no outstanding accessibility or layout defects recorded.
@@ -183,7 +183,7 @@ Strategy: **borders + tonal layering**, with one soft card shadow for raised pan
 
 This revision supersedes the promotional landing/auth descriptions in §1 and §5.
 
-- **Tone:** removed the oversized landing hero, slogan board, split dark auth stage, and feature-card advertising feel. Public pages use plain warm canvas, a compact shared header/footer, modest condensed page titles (`clamp(2rem, 4vw, 2.5rem)`), factual copy, and one primary action per block. Staff page titles were reduced to `clamp(1.9rem, 3.4vw, 2.35rem)`, section titles to `1.35rem`, the rail narrowed to 248px, and dashboard module tiles replaced with compact one-line workspace links.
+- **Tone:** removed the oversized landing hero, slogan board, split dark auth stage, and feature-card advertising feel. Public pages use a plain light-neutral canvas, a compact shared header/footer, modest condensed page titles (`clamp(2rem, 4vw, 2.5rem)`), factual copy, and one primary action per block. Staff page titles were reduced to `clamp(1.9rem, 3.4vw, 2.35rem)`, section titles to `1.35rem`, the rail narrowed to 248px, and dashboard module tiles replaced with compact one-line workspace links.
 - **Public shell:** `PublicShell.svelte` renders brand lockup, `Ban list`, `API`, and `Staff login` navigation, `<main class="site-main">`, and a quiet utility footer on `/`, `/bans`, `/api`, `/login`, `/lost-password`, and `/logout`. Public nav has a tonal active state; no marketing panel is used.
 - **Public API promotion:** `/` features the `GET /api/v1/bans/check` endpoint, query selectors, and a primary `API documentation` link. `/api` is anonymous and documents the frozen v1 contract, accepted `steamid`/`ip` forms, synthetic request/response examples, rate limit and cache values from effective settings, stable errors, `/openapi.json`, and plugin use. `public.e2e.ts` asserts anonymous access and endpoint visibility.
 - **Public ban list:** `/bans` renders active bans only (removed/expired excluded) with search by player name, SteamID, or reason, 25-row pagination, and columns Ban, Player, Target, Reason, Banned, Ends. `PublicBanRow` contains only an allowlisted DTO; moderator columns, admin IP, player IP, removal metadata, and stored IP data are never selected into page/hydration data. IP-target rows show `IP withheld`; IPv4/IPv6 literals embedded in player names or reasons are replaced with `[IP withheld]`; valid IP-address searches intentionally return no matches. E2E covers HTML/hydration leak checks, active-only filtering, redaction, IP search rejection, and API page promotion.
@@ -194,3 +194,11 @@ This revision supersedes the promotional landing/auth descriptions in §1 and §
 | G11 | Public discovery | No public ban list or API docs page; only JSON endpoint existed | U1, U4 | Add `/bans`, `/api`, shared PublicShell nav, home API promotion | `public.e2e.ts`; live `/bans` and `/api` 200 |
 | G12 | Public privacy | Public ban data could leak admin/IP details and IP searches acted as an oracle | L2, F6 | DTO allowlist, no admin/IP columns, IP-literal redaction in text, `IP withheld` target, IP search rejection | Unit redaction tests, E2E HTML/hydration leak assertions |
 | G13 | Promo tone | Oversized hero, split campaign auth stage, large dashboard promo cards | U1, U3, A1 | Compact public header/footer, plain auth cards, smaller title scale, compact workspace links | Fresh light/dark 1440/390 captures |
+
+## 12. Official ozfortress Branding & Steam Identity (2026-12-20 revision)
+
+- **Kit usage:** only the assets used by the product were copied from the supplied `ozf_style` kit into `web/static/brand/`: `ozfortress-full-mono.svg` (light surfaces) and `ozfortress-full.svg` (dark surfaces and rail). The favicon derives from the kit's abbreviated `OZ` mark on the official `#181617` ink tile. The previous custom ban-ring `BrandMark.svelte` was removed; no unused PNG/AI/condensed/full-white files were committed.
+- **Palette:** switched the light/dark neutral surfaces toward clean cool-neutral paper and the rail to official ink `#181617`; brand, active navigation, focus, links, and washes use the kit teal `#00abba` family (`--brand` is a contrast-safe `#007b88` light / `#22c9d6` dark, with `#00abba` in washes and logo colour).
+- **Name:** copy, page titles, mail/Discord defaults, docs, and UI text use lowercase `ozfortress` (never `Ozfortress`); logo artwork remains the official uppercase wordmark.
+- **Steam profile + copy:** `SteamProfile.svelte` links player names to `https://steamcommunity.com/profiles/<steam64>` (`target=_blank`, `rel=noopener noreferrer`) with an external-link icon. `SteamId.svelte` links the Steam64 target to the same profile and opens an accessible copy dialog offering all three formats: Steam64 (`7656119...`), Steam2 (`STEAM_0:Y:Z`), and Steam3 (`[U:1:N]`), with clipboard write plus a fallback. Both are wired into `/bans`, `/admin/bans`, `/admin/bans/[id]`, `/admin/comms`, `/admin/comms/[id]`, and `/admin/admins`.
+- **Evidence:** `web/tests/unit/steam-id.test.ts` covers conversions; `web/tests/e2e/public.e2e.ts` covers the visible profile link and copying each SteamID format. Visual captures cover official light/dark wordmarks and the copy dialog.

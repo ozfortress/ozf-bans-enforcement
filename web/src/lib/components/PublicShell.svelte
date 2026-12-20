@@ -1,6 +1,5 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import BrandMark from '#lib/components/BrandMark.svelte';
 
 	type PublicSection = 'home' | 'bans' | 'api' | 'login' | 'recovery' | 'logout';
 
@@ -16,11 +15,17 @@
 	<header class="site-header">
 		<div class="site-header-inner">
 			<a href="/" class="brand-lockup" aria-label="ozfortress bans home">
-				<BrandMark size={32} />
-				<span class="brand-copy">
-					<span class="brand-name">ozfortress</span>
-					<span class="brand-sub">bans</span>
-				</span>
+				<img
+					src="/brand/ozfortress-full-mono.svg"
+					alt="ozfortress"
+					class="brand-wordmark brand-wordmark-light"
+				/>
+				<img
+					src="/brand/ozfortress-full.svg"
+					alt="ozfortress"
+					class="brand-wordmark brand-wordmark-dark"
+				/>
+				<span class="brand-sub">bans</span>
 			</a>
 			<nav class="site-nav" aria-label="Public navigation">
 				<a
@@ -58,7 +63,7 @@
 
 	<footer class="site-footer">
 		<div class="site-footer-inner">
-			<span>Ozfortress bans</span>
+			<span>ozfortress bans</span>
 			<span class="site-footer-links">
 				<a href="/bans">Ban list</a>
 				<a href="/api">API</a>
