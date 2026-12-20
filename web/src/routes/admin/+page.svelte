@@ -26,9 +26,6 @@
 			<li data-testid="menu-comms">
 				<a href="/admin/comms" class="font-medium text-sky-700 underline">Comms</a>
 			</li>
-			<li>
-				<a href="/admin/evidence" class="font-medium text-sky-700 underline">Evidence uploads</a>
-			</li>
 		{/if}
 		{#if data.menu.admins}
 			<li data-testid="menu-admins">

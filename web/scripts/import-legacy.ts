@@ -7,8 +7,6 @@ interface CliOptions {
 	targetUrl?: string;
 	dryRun: boolean;
 	force: boolean;
-	legacyDemoDir?: string;
-	uploadDir?: string;
 	help: boolean;
 }
 
@@ -43,12 +41,6 @@ function parseArgs(argv: readonly string[]): CliOptions {
 				break;
 			case '--force':
 				options.force = true;
-				break;
-			case '--legacy-demo-dir':
-				options.legacyDemoDir = next();
-				break;
-			case '--upload-dir':
-				options.uploadDir = next();
 				break;
 			case '--help':
 			case '-h':
@@ -103,8 +95,6 @@ Options:
   --target <url>           Target clean database URL
   --dry-run                Run all mapping/validation in a rolled-back transaction
   --force                  Re-import even when a completed migration run exists
-  --legacy-demo-dir <dir>  Directory containing legacy demo files
-  --upload-dir <dir>       Destination directory for copied legacy demos
   --help                   Show this help
 
 The command prints one JSON document with the reconciliation report. Secrets,
@@ -125,8 +115,6 @@ export async function runCli(argv: readonly string[]): Promise<number> {
 			...(targetDatabaseUrl ? { targetDatabaseUrl } : {}),
 			dryRun: options.dryRun,
 			force: options.force,
-			...(options.legacyDemoDir ? { legacyDemoDir: options.legacyDemoDir } : {}),
-			...(options.uploadDir ? { uploadDir: options.uploadDir } : {}),
 			logger: (message) => process.stderr.write(`${message}\n`)
 		});
 		process.stdout.write(`${JSON.stringify(result)}\n`);

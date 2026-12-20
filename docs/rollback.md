@@ -18,7 +18,7 @@ The runtime import uses a single database transaction and records `migration_run
 ## Cutover rollback
 
 - **Before the plugin cutoff and before `bans.rsl.tf` moves:** stop the new container, point clients back to the legacy enforcement path (v2.0.3 + legacy database) only if legacy authority is intentionally restored; the legacy database has not been changed by this deployment.
-- **After cutover / after 2027-01-01:** v2.0.3 is no longer supported; rollback means restoring the new service from MariaDB/uploads backups and re-running the new build. Keep `APP_ENCRYPTION_KEY` and `SESSION_SECRET` backed up so restored configuration remains usable.
+- **After cutover / after 2027-01-01:** v2.0.3 is no longer supported; rollback means restoring the new service from MariaDB backups and re-running the new build. Keep `APP_ENCRYPTION_KEY` and `SESSION_SECRET` backed up so restored configuration remains usable.
 - **Discord:** deliveries are durable in `discord_deliveries`; replay dead-letter rows after a rollback instead of recreating webhooks. Webhook URLs require the original `APP_ENCRYPTION_KEY`.
 
 ## Verification after rollback

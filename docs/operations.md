@@ -16,7 +16,7 @@
 - **Settings:** `/admin/settings` edits site title, timezone, display, login/comms flags, and API cache/rate-limit settings. Imported aliases (`template.title`, `config.timezone`) remain synchronized.
 - **Discord:** `/admin/discord` manages encrypted webhook URLs, subscribed events, test sends, delivery history, and replay of failed/dead-letter rows. URLs are encrypted with `APP_ENCRYPTION_KEY`; only masked hints appear in the UI. Webhook delivery errors never block a moderator transaction.
 - **Admins:** `/admin/admins` supports creation, temporary password generation, one-time reset links, session revocation, active toggle, and delete. No SMTP is required; temporary passwords and reset links are shown once.
-- **Evidence:** `/admin/evidence` stores uploaded demo/evidence files under `UPLOAD_DIR` with an allowlist, size cap, random storage key, and authorized downloads.
+- **Evidence uploads:** Not supported. There is no `/admin/evidence` route, upload/download API, or upload volume.
 - **Audit:** `/admin/audit` is owner-only and records mutations and denied attempts. Secrets and password hashes are never written to audit metadata.
 
 ## Public API
@@ -26,7 +26,6 @@
 ## Backups and routine checks
 
 - Schedule MariaDB backups on `ozf-bans-db` in Coolify; copy them off-server to S3-compatible storage when available.
-- Back up the persistent uploads volume (`/app/data/uploads`).
 - Test restore into a scratch database before relying on a backup. Redis is cache only; losing it is safe.
 - Keep `APP_ENCRYPTION_KEY` backed up securely outside Coolify: losing it makes existing Discord webhook URLs undecryptable and requires re-entering those URLs.
 - Never rotate `SESSION_SECRET` without expecting all staff sessions to be revoked.

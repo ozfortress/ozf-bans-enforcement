@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { hashSync } from 'bcryptjs';
 import { eq } from 'drizzle-orm';
@@ -67,8 +67,6 @@ export function validateRuntimeEnv(env: RuntimeEnv = process.env): void {
 			throw new Error('RUN_LEGACY_IMPORT requires LEGACY_DUMP_PATH or LEGACY_DATABASE_URL');
 		}
 	}
-	const uploadDir = env.UPLOAD_DIR?.trim() || '/app/data/uploads';
-	mkdirSync(uploadDir, { recursive: true });
 }
 
 async function runStartupMigrations(databaseUrl: string, migrationsFolder: string): Promise<number> {
@@ -171,8 +169,7 @@ async function runStartupLegacyImport(env: RuntimeEnv, databaseUrl: string): Pro
 	const legacyDatabaseUrl = env.LEGACY_DATABASE_URL?.trim() || databaseUrl;
 	const result = await runLegacyImport({
 		legacyDatabaseUrl,
-		targetDatabaseUrl: databaseUrl,
-		uploadDir: env.UPLOAD_DIR?.trim() || '/app/data/uploads'
+		targetDatabaseUrl: databaseUrl
 	});
 	const report = result.report as { balanced?: boolean; importedCounts?: Record<string, number> } | undefined;
 	console.log(

@@ -9,7 +9,6 @@ The Ozfortress Bans suite is a staff-only SvelteKit monolith with a public ban-c
 - Build: Dockerfile at `web/Dockerfile`, base directory `/web`, exposed port `3000`.
 - Database: fresh MariaDB 11 resource `ozf-bans-db` (`j2wrgpmnoybrvp95bbusaoue`).
 - Cache: fresh Redis 7 resource `ozf-bans-redis` (`kiwxtgcazqlgmbof0cwnpfig`).
-- Persistent uploads: `/app/data/uploads` (`ozf-bans-uploads` persistent storage).
 - Public URL: `https://bans.sterling.rsl.tf`.
 - Health endpoints: `/healthz` (database plus worker state in production) and `/readyz` (database plus optional Redis status).
 
@@ -29,7 +28,6 @@ Required:
 | `APP_ENCRYPTION_KEY` | 32-byte key (base64/base64url or 64 hex) for Discord webhook encryption; secret. |
 | `ADDRESS_HEADER` | `X-Forwarded-For` behind Coolify Traefik. |
 | `XFF_DEPTH` / `TRUST_PROXY_HOPS` | `1` for the single trusted Coolify proxy. |
-| `UPLOAD_DIR` | `/app/data/uploads` (persistent volume). |
 | `API_RATE_LIMIT_PER_MINUTE` | `600` default per client IP. |
 | `API_CACHE_TTL_SECONDS` | `30` default Redis cache TTL. |
 
@@ -51,7 +49,7 @@ The database is a fixed snapshot taken from `dump.sql`; legacy writes are not ex
 5. Confirm `/healthz`, `/readyz`, and import counts in `migration_runs`.
 6. Remove `RUN_LEGACY_IMPORT`, `LEGACY_DUMP_PATH`, and `BOOTSTRAP_ADMIN_*`; delete the temporary dump file storage; redeploy/restart so the container no longer mounts the dump.
 
-Public submissions, appeals/protests, public comments, and public ban-list pages are intentionally not exposed. The root page and admin routes are staff-only; the only public route is the API under `/api/v1`.
+Public submissions, appeals/protests, public comments, public ban-list pages, and evidence uploads/downloads are intentionally not exposed. There is no upload volume or `UPLOAD_DIR` setting. The root page and admin routes are staff-only; the only public route is the API under `/api/v1`.
 
 ## Verification checklist
 

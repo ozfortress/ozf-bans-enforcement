@@ -33,8 +33,8 @@ Disposition values: `import` maps rows into active clean tables, `archive-only` 
 | sb_bans | 129 | import | bans | Map type 0 Steam and 1 IP, identity, name, reason, timestamps, admin, source server label, removed metadata, and unban reason. Decode HTML entities in name and reason. Permanent rows set `is_permanent = 1` and `ends_at = NULL`. Active bans stay active. |
 | sb_comments | 1 | import | comments | Map parent type B ban, C comm, S submission, P protest through the ID map. Decode entities in text. Preserve edit actor and edit time when present. |
 | sb_comms | 80 | import | comms | Map type 1 mute, 2 gag, 3 silence. Same permanent, expiry, removal, and identity rules as bans. |
-| sb_demos | 0 | import | demos | Import metadata only: dem type, parent id, stored filename, original filename. If a legacy file is present on the shared storage mount it's copied with a new random key and SHA-256. Missing files are recorded as anomalies and the metadata row keeps its display name with no downloadable file. |
-| sb_groups | 3 | import | admin_groups, admin_group_members | Import web groups (`type = 0`) and their mapped capability masks. Any non-zero group type goes to legacy_archive because server groups are excluded. `gid = -1` marks owner and isn't a group row. |
+| sb_demos | 0 | import | demos | Import metadata only (dem type, parent reference, original filename). Evidence/demo file uploads are excluded, so legacy files are never copied or exposed for download; every row is recorded as metadata-only. |
+| sb_groups | 3 | import | admin_groups, admin_group_members | Import web groups (`type != 3`; `type = 1` is a web group, `type = 0` appears in synthetic fixtures) and their mapped capability masks. Server groups (`type = 3`) go to legacy_archive. `gid = -1` marks owner and isn't a group row. |
 | sb_log | 485 | import | audit_log | Import type mapped to severity, title, message, actor aid, and timestamp. Drop the SQL `query`, `function`, and `host` columns; archive a redacted image only if the row fails mapping. |
 | sb_login_tokens | 0 | skip | none | Session and JWT token records are never migrated. Users sign in again after cutover. |
 | sb_mods | 23 | archive-only | legacy_archive | Multi-mod administration is excluded. Archive names and folders for reference; icons aren't copied. |
@@ -45,7 +45,7 @@ Disposition values: `import` maps rows into active clean tables, `archive-only` 
 | sb_settings | 35 | import | settings, legacy_settings_archive | Known keys in `docs/sourcebans-parity.md` import to typed settings. Unknown keys go to legacy_settings_archive by key name with values redacted when they match secret patterns. `smtp.pass` and `telemetry.instance_id` values are never copied as plaintext; secret values are re-entered through encrypted settings or environment variables. |
 | sb_srvgroups | 0 | archive-only | legacy_archive | SourceMod admin groups are excluded. Archive raw rows. |
 | sb_srvgroups_overrides | 0 | archive-only | legacy_archive | SourceMod group overrides are excluded. Archive raw rows. |
-| sb_submissions | 0 | import | submissions | Map SteamID, name, submitter name and email, reason, IP, server label as display metadata only, archive state, and archived-by admin. Demo link resolves through the demos map. |
+| sb_submissions | 0 | import | submissions | Map SteamID, name, submitter name and email, reason, IP, server label as display metadata only, archive state, and archived-by admin. Any demo link resolves through the metadata-only demos map; no file exists. |
 | sb_notes | Absent from dump | import | player_notes | Present in the Sourcebans++ schema and live databases. Import only when the table exists. Map SteamID, body, timestamp, and author aid through the admin map. |
 
 Total known legacy tables: 19 in the dump plus 1 schema-only table (`sb_notes`) = 20.
@@ -98,7 +98,7 @@ The importer never silently coerces a malformed row. Each anomaly lands in the r
 | `gid = -1` or owner bit set | Grant owner capability and record the source. | owner_derived |
 | `config.defaultpage = 2` (servers) | Map to home because the server list is excluded. | defaultpage_remapped |
 | `sb_notes` absent from source | Import zero rows without error. Absence is normal for this dump. | none |
-| Legacy demo row with missing file | Keep metadata and mark the download unavailable. | missing_demo_file |
+| Legacy demo row | Keep metadata only; files are never copied or downloadable. | missing_demo_file |
 | Secret setting value encountered | Do not copy plaintext. Require re-entry through encrypted settings or environment. | secret_redacted |
 | `sb_servers.rcon` present | Strip before archiving, never copy. | rcon_stripped |
 

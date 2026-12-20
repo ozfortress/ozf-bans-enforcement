@@ -24,4 +24,4 @@
 
 ## Rollback at cutover
 
-Follow [rollback.md](rollback.md). A failed cutover before any new-data writes can return the FQDN to the legacy box; after writes, restore the new service from its MariaDB/uploads backups rather than pointing v3 clients at the legacy database.
+Follow [rollback.md](rollback.md). A failed cutover before any new-data writes can return the FQDN to the legacy box; after writes, restore the new service from its MariaDB backups rather than pointing v3 clients at the legacy database.

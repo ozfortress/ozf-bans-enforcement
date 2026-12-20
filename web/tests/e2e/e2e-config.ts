@@ -1,5 +1,3 @@
-import { fileURLToPath } from 'node:url';
-
 /**
  * Shared synthetic E2E configuration. Values are test-only and never match
  * production credentials. The Playwright webServer and DB helpers read the
@@ -61,10 +59,6 @@ export const E2E_ACCOUNTS = {
 		isOwner: false
 	}
 } as const;
-
-/** Isolated private upload root for the Playwright webServer; cleaned by tests. */
-export const E2E_UPLOAD_DIR =
-	process.env.E2E_UPLOAD_DIR ?? fileURLToPath(new URL('../../test-results/e2e-uploads', import.meta.url));
 
 export const E2E_NEW_EMAIL = 'e2e-owner-new@example.test';
 export const E2E_NEW_PASSWORD = 'e2e-owner-new-password-2';

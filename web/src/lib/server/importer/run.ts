@@ -1,6 +1,3 @@
-import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { basename, extname, resolve, sep } from 'node:path';
 import { eq, isNotNull, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/mysql2';
 import mysql from 'mysql2/promise';
@@ -1212,42 +1209,12 @@ async function importNotes(
 	}
 }
 
-async function copyLegacyDemo(
-	filename: string,
-	options: LegacyImportOptions
-): Promise<{
-	storedFilename: string;
-	originalFilename: string;
-	sizeBytes: number | null;
-	sha256: string | null;
-} | null> {
-	if (!options.legacyDemoDir || !options.uploadDir) return null;
-	const base = basename(filename);
-	if (base === '' || base === '.' || base === '..') return null;
-	const legacyRoot = resolve(options.legacyDemoDir);
-	const legacyPath = resolve(legacyRoot, base);
-	if (!legacyPath.startsWith(legacyRoot + sep)) return null;
-	if (!existsSync(legacyPath) || !statSync(legacyPath).isFile()) return null;
-	const destRoot = resolve(options.uploadDir);
-	mkdirSync(destRoot, { recursive: true });
-	const rawExt = extname(base).toLowerCase();
-	const ext = /^\.[a-z0-9]{1,8}$/.test(rawExt) ? rawExt : '';
-	const key = `${randomBytes(16).toString('hex')}${ext}`;
-	const destPath = resolve(destRoot, key);
-	if (!destPath.startsWith(destRoot + sep)) return null;
-	const bytes = readFileSync(legacyPath);
-	writeFileSync(destPath, bytes);
-	const sha256 = createHash('sha256').update(bytes).digest('hex');
-	return { storedFilename: key, originalFilename: base, sizeBytes: bytes.length, sha256 };
-}
-
 async function importDemos(
 	tx: AppDatabase,
 	source: SourceData,
 	ctx: ImportContext,
 	banMap: Map<number, MappedBanRecord>,
-	submissionMap: Map<number, number>,
-	options: LegacyImportOptions
+	submissionMap: Map<number, number>
 ): Promise<void> {
 	const rows = sortRows(rowsOf(source, 'sb_demos'), (r) => [
 		asNumber(r.demid),
@@ -1271,21 +1238,18 @@ async function importDemos(
 
 		const filename = asString(row.filename).trim();
 		const original = asString(row.origname).trim() || filename || `legacy-demo-${legacyKey}`;
-		const copied = await copyLegacyDemo(filename, options);
-		if (!copied) {
-			addAnomaly(ctx, 'sb_demos', legacyKey, 'missing_demo_file', 'legacy demo file unavailable; metadata only');
-		}
+		addAnomaly(ctx, 'sb_demos', legacyKey, 'missing_demo_file', 'legacy demo files are not imported; metadata only');
 		const newId = await insertedId(
 			tx.insert(demos).values({
 				legacyKey,
 				banId,
 				submissionId,
 				demoType: demtype === '' ? null : demtype,
-				storedFilename: copied?.storedFilename ?? '',
-				originalFilename: (copied?.originalFilename ?? original).slice(0, 255),
+				storedFilename: '',
+				originalFilename: original.slice(0, 255),
 				contentType: null,
-				sizeBytes: copied?.sizeBytes ?? null,
-				sha256: copied?.sha256 ?? null,
+				sizeBytes: null,
+				sha256: null,
 				uploadedBy: null,
 				removedAt: null,
 				removedBy: null,
@@ -1736,7 +1700,7 @@ async function performImport(
 	await options.onStage?.('protests', tx);
 	await importNotes(tx, source, ctx, adminMap);
 	await options.onStage?.('notes', tx);
-	await importDemos(tx, source, ctx, banMap, submissionMap, options);
+	await importDemos(tx, source, ctx, banMap, submissionMap);
 	await options.onStage?.('demos', tx);
 	await importComments(tx, source, ctx, adminMap);
 	await options.onStage?.('comments', tx);

@@ -103,7 +103,6 @@ jobs:
             -e SESSION_SECRET='ci-synthetic-session-secret-32-chars-minimum' \
             -e APP_ENCRYPTION_KEY='BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=' \
             -e RUN_STARTUP_RUNTIME=1 \
-            -e UPLOAD_DIR=/app/data/uploads \
             ozf-bans:ci
           for i in $(seq 1 60); do
             if curl -fsS http://127.0.0.1:13000/healthz; then break; fi

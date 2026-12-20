@@ -2,8 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 import {
 	E2E_DATABASE_URL,
 	E2E_ENCRYPTION_KEY,
-	E2E_SESSION_SECRET,
-	E2E_UPLOAD_DIR
+	E2E_SESSION_SECRET
 } from './tests/e2e/e2e-config';
 
 const port = 4173;
@@ -42,8 +41,7 @@ export default defineConfig({
 			PUBLIC_BASE_URL: baseURL,
 			SESSION_SECRET: E2E_SESSION_SECRET,
 			APP_ENCRYPTION_KEY: E2E_ENCRYPTION_KEY,
-			COOKIE_SECURE: '0',
-			UPLOAD_DIR: E2E_UPLOAD_DIR
+			COOKIE_SECURE: '0'
 		}
 	}
 });

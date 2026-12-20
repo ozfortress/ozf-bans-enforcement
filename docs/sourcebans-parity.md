@@ -16,7 +16,7 @@ Coverage is checked by `node scripts/check-docs.mjs` (or `pnpm check:docs` at th
 
 **2026-12-20 deployment scope:** this delivery is a staff-only panel with a public ban-check API. Public ban/comms browse pages, public submissions, appeals/protests, public comments, and required SMTP features were dropped by the owner for this deployment. Rows below retain the broader parity analysis; where a row says `implement` for one of those dropped public areas, the deployment scope above controls. The root page and all admin screens require staff login; only `/api/v1/*` is public.
 
-Excluded per user: multi-mod administration (`sb_mods`, mod icons), RCON console and RCON-backed player commands, map previews and map image uploads, server registration, server list and status, server groups, server admin mapping, kickit, blockit, and all server querying. The enforcement plugin subscribes to the public API without registration, so no server inventory exists in the new suite.
+Excluded per user: multi-mod administration (`sb_mods`, mod icons), RCON console and RCON-backed player commands, map previews and map image uploads, server registration, server list and status, server groups, server admin mapping, kickit, blockit, all server querying, and evidence/demo uploads, storage, download, and removal. The enforcement plugin subscribes to the public API without registration, so no server inventory exists in the new suite.
 
 Replaced: the multi-theme directory picker (`config.theme`, the settings Themes section, `system.sel_theme`, `system.apply_theme`) becomes a responsive light/dark toggle plus configurable branding (site title and logo). Imported theme value is archived and not used to load a theme directory.
 
@@ -35,7 +35,7 @@ Disabled by import: public comments (`config.enablepubliccomments` = 0), protest
 | page.lostpassword.php | `?p=lostpassword` | Lost-password request form and recovery link delivery | implement | Uses SMTP when configured. Responses are generic so account existence isn't disclosed. Tokens are single-use and expire. |
 | page.protest.php | `?p=protest` | Public ban appeal form, gated by `config.enableprotest` | implement | Imported flag is 0, so the page stays disabled until an admin enables it. Notifies involved admins when enabled. |
 | page.servers.php | `?p=servers` | Public server list with live A2S host and player data | excluded per user | Server registration, status, and querying are out of scope. |
-| page.submit.php | `?p=submit` | Public ban report form, gated by `config.enablesubmit` | implement | Imported flag is 1. Supports SteamID or IP evidence, optional demo upload, and admin email notification. |
+| page.submit.php | `?p=submit` | Public ban report form, gated by `config.enablesubmit` | implement | Imported flag is 1. Supports SteamID or IP evidence and admin email notification; public submissions are dropped by the 2026-12-20 deployment scope. |
 | page.youraccount.php | `?p=account` | Account page with email, password, granted web permissions, and server password state | implement | Email and password changes and permission display are kept. Server admin password fields are dropped because SourceMod admin passwords aren't carried over. |
 
 ## Supporting endpoints
@@ -47,7 +47,7 @@ These are the panel-root PHP entry points that sit outside the page router and A
 | api.php | implement | JSON envelope and CSRF-protected dispatch are replaced by SvelteKit JSON routes with the same access outcomes. The public machine contract is frozen in `docs/public-api.md`. |
 | export.php | implement | Owner-only full export bundle. Scope is listed under Export scope below. Streaming ZIP download stays; the S3 presigned PUT path is not carried over. |
 | exportbans.php | implement | `type=steam` emits `banned_user.cfg` with active Steam bans, and `type=ip` emits `banned_ip.cfg` with active IP bans. Access requires owner or `config.exportpublic` = 1. Only active rows are emitted, with no reasons, names, or admin data. |
-| getdemo.php | implement | Demo download by type and id with strict parameter validation, path containment, and authorization. Files are stored outside the public static tree and never served by path guess. |
+| getdemo.php | excluded per user | Evidence/demo uploads and downloads are out of scope; no stored demo files or download route exists. |
 | health.php | implement | Plain-text health check backed by a database probe. No exception text or credentials are echoed. |
 | index.php | implement | Front controller routing is replaced by SvelteKit routes. Unknown routes return the 404 page. |
 
@@ -85,7 +85,7 @@ The baseline installer (`web/install/`) and updater (`web/updater/`) are not rei
 | admin.servers.php | `?p=admin&c=servers` | Server list, add, and edit sections | excluded per user | Server registration and management are out of scope. |
 | admin.settings.php | `?p=admin&c=settings` | Settings, features, logs, and themes sections | implement | Settings and features are kept with typed validation. Logs keeps audit viewing and owner-only truncation with audit. Themes is replaced by light/dark mode and branding controls. |
 | admin.srvadmins.php | `?p=admin&c=servers&o=admincheck` | List SourceMod admins assigned to a server | excluded per user | Server admin mapping and server queries are out of scope. |
-| admin.uploaddemo.php | Panel-root upload endpoint | Upload demo evidence for a ban or submission | implement | Kept with an extension and MIME allowlist, a 50 MB limit, random storage keys, ownership checks, and an audit entry. |
+| admin.uploaddemo.php | Panel-root upload endpoint | Upload demo evidence for a ban or submission | excluded per user | Evidence/demo uploads are out of scope; no upload form, storage, or download endpoint exists. |
 | admin.uploadicon.php | Panel-root upload endpoint | Upload a game mod icon | excluded per user | Multi-mod icons are out of scope. |
 | admin.uploadmapimg.php | Panel-root upload endpoint | Upload a map preview image | excluded per user | Map previews are out of scope. |
 
@@ -117,7 +117,7 @@ All 69 actions registered in `web/api/handlers/_register.php` are listed. Access
 | bans.add_comment | Authenticated; comments flag gates public view | implement | Adds a comment when the caller may manage the parent record. Public comments stay disabled after import. |
 | bans.edit_comment | Authenticated; own comment or owner | implement | Keeps edit timestamp and editor identity. |
 | bans.remove_comment | OWNER | implement | Soft-deletes the comment and records the actor in the audit log. |
-| bans.remove_demo | Authenticated; uploader or ban editor | implement | Removes demo metadata and the stored file with an audit entry. |
+| bans.remove_demo | Authenticated; uploader or ban editor | excluded per user | Evidence/demo uploads and removal are out of scope; legacy demo metadata has no stored files. |
 | bans.group_ban | OWNER or ADD_BAN, gated by enablegroupbanning | implement | Steam group ban helper behind the imported disabled flag and a configured Steam API key. Creates permanent bans with the group URL in the reason. |
 | bans.ban_member_of_group | OWNER or ADD_BAN, gated by enablegroupbanning | implement | Fetches group members through Steam and creates bans for members not already banned, batching results and reporting counts. |
 | bans.ban_friends | OWNER or ADD_BAN, gated by enablefriendsbanning | implement | Steam friend ban helper behind the imported disabled flag and a configured Steam API key. Private profiles return a clear error. |
@@ -262,7 +262,7 @@ Password login, Steam OpenID, logout, lost-password recovery, email change, pass
 
 ### Demos
 
-Demo upload, listing, download, and removal are implemented for bans and submissions. The allowlist accepts `.dem`, `.zip`, `.gz`, and `.bz2` with size limits and streaming checks. Files live outside the static tree with random storage keys and SHA-256 checks. Downloads require the caller to be authorized for the parent record. The legacy `.rar` and `.7z` extensions are dropped because the baseline doesn't verify their content and the new allowlist is narrower.
+Evidence and demo uploads, storage, downloads, and removal are excluded per user. There is no upload surface, download endpoint, or upload volume. Legacy `sb_demos` rows import as metadata only without files, and `sb_demos` file names are never copied into storage.
 
 ### Steam group and friend helpers
 
@@ -274,4 +274,4 @@ Live GeoIP lookup is disabled and `banlist.nocountryfetch` stays 1 after import.
 
 ### Export scope
 
-The owner-only full export bundle keeps the baseline JSONL plus manifest shape: one JSON object per line, schema and row counts in the manifest, Unix-second timestamps, Steam64 as decimal strings, and demos bundled as files. Entities included: admins, admin group membership, bans, comms, comments, groups, protests, submissions, demos metadata, settings, audit log, and archive tables for legacy excluded data. Never included: password hashes, reset and validation tokens, login attempts and lockout state, server admin passwords, server RCON passwords, IP addresses, email addresses, private player notes, SMTP passwords, telemetry instance identifiers, session tokens, webhook URLs, encryption keys, Steam API keys, legacy database URLs, or environment secrets. Server rows are absent from export scope. Public `banned_user.cfg` and `banned_ip.cfg` downloads are limited to active SteamID or IP lists and are enabled only when `config.exportpublic` is 1.
+The owner-only full export bundle keeps the baseline JSONL plus manifest shape: one JSON object per line, schema and row counts in the manifest, Unix-second timestamps, Steam64 as decimal strings, and demo metadata only without files. Entities included: admins, admin group membership, bans, comms, comments, groups, protests, submissions, demos metadata, settings, audit log, and archive tables for legacy excluded data. Never included: password hashes, reset and validation tokens, login attempts and lockout state, server admin passwords, server RCON passwords, IP addresses, email addresses, private player notes, SMTP passwords, telemetry instance identifiers, session tokens, webhook URLs, encryption keys, Steam API keys, legacy database URLs, or environment secrets. Server rows are absent from export scope. Public `banned_user.cfg` and `banned_ip.cfg` downloads are limited to active SteamID or IP lists and are enabled only when `config.exportpublic` is 1.

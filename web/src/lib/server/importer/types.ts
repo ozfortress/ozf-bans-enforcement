@@ -84,10 +84,6 @@ export interface LegacyImportOptions {
 	dryRun?: boolean;
 	force?: boolean;
 	clock?: Clock;
-	/** Optional directory holding legacy demo files (LEGACY_DEMO_DIR). */
-	legacyDemoDir?: string;
-	/** Destination directory for copied demo files (UPLOAD_DIR). */
-	uploadDir?: string;
 	/**
 	 * Test/ops hook called after each import stage inside the target
 	 * transaction. Throwing (or issuing failing SQL on `tx`) rolls the whole

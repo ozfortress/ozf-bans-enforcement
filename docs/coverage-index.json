@@ -282,7 +282,7 @@
     "Comments",
     "Submission email",
     "Protest email",
-    "Demo files and original filenames",
+    "Demo filenames (legacy metadata only)",
     "Audit log message",
     "SMTP host and user",
     "SMTP password",
@@ -303,7 +303,6 @@
     "Admin export",
     "Logs and audit",
     "Backups",
-    "Email",
-    "Uploads"
+    "Email"
   ]
 }
