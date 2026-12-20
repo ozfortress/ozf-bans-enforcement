@@ -169,4 +169,51 @@
 			</form>
 		</section>
 	{/if}
+
+	{#if data.permissions.edit || data.permissions.delete}
+		<section class="space-y-3 rounded border border-slate-300 bg-white p-4" aria-labelledby="admin-manage-heading">
+			<h2 id="admin-manage-heading" class="text-xl font-semibold">Manage admins without SMTP</h2>
+			<p class="text-sm text-slate-600">Generate a temporary password or a one-time reset link here. SMTP is optional and not required.</p>
+			{#each data.admins as admin (admin.id)}
+				<details class="rounded border border-slate-200 p-3" data-testid={`admin-manage-${admin.username}`}>
+					<summary class="cursor-pointer font-medium">{admin.username}</summary>
+					<div class="mt-3 grid gap-3 text-sm md:grid-cols-2">
+						{#if data.permissions.edit}
+							<form method="POST" action="?/resetPassword" class="flex flex-col gap-2" data-testid={`admin-reset-password-${admin.username}`}>
+								<input type="hidden" name="csrf_token" value={data.csrfToken} />
+								<input type="hidden" name="admin_id" value={String(admin.id)} />
+								<label class="flex flex-col gap-1 font-medium">New password (blank generates one)<input name="new_password" type="password" autocomplete="new-password" class="rounded border border-slate-300 px-2 py-1" /></label>
+								<button type="submit" class="self-start rounded bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white">Set temporary password</button>
+							</form>
+							<form method="POST" action="?/issueReset" data-testid={`admin-issue-reset-${admin.username}`}>
+								<input type="hidden" name="csrf_token" value={data.csrfToken} />
+								<input type="hidden" name="admin_id" value={String(admin.id)} />
+								<button type="submit" class="rounded bg-sky-700 px-3 py-1.5 text-xs font-semibold text-white">Generate one-time reset link</button>
+							</form>
+							<form method="POST" action="?/revokeSessions" data-testid={`admin-revoke-sessions-${admin.username}`}>
+								<input type="hidden" name="csrf_token" value={data.csrfToken} />
+								<input type="hidden" name="admin_id" value={String(admin.id)} />
+								<button type="submit" class="rounded bg-amber-700 px-3 py-1.5 text-xs font-semibold text-white">Revoke sessions</button>
+							</form>
+							<form method="POST" action="?/update" class="flex items-center gap-2" data-testid={`admin-toggle-active-${admin.username}`}>
+								<input type="hidden" name="csrf_token" value={data.csrfToken} />
+								<input type="hidden" name="admin_id" value={String(admin.id)} />
+								<input type="hidden" name="is_active_present" value="1" />
+								<label class="flex items-center gap-1"><input type="checkbox" name="is_active" value="1" checked={admin.isActive} /> Active</label>
+								<button type="submit" class="rounded bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white">Save active status</button>
+							</form>
+						{/if}
+						{#if data.permissions.delete}
+							<form method="POST" action="?/delete" class="flex flex-col gap-2" data-testid={`admin-delete-${admin.username}`}>
+								<input type="hidden" name="csrf_token" value={data.csrfToken} />
+								<input type="hidden" name="admin_id" value={String(admin.id)} />
+								<label class="flex flex-col gap-1 font-medium">Delete reason<input name="reason" class="rounded border border-slate-300 px-2 py-1" /></label>
+								<button type="submit" class="self-start rounded bg-red-700 px-3 py-1.5 text-xs font-semibold text-white">Delete admin</button>
+							</form>
+						{/if}
+					</div>
+				</details>
+			{/each}
+		</section>
+	{/if}
 </main>
