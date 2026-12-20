@@ -6,6 +6,7 @@
 - `GET /readyz` checks MariaDB and reports optional Redis status (`ok`, `unavailable`, or `not_configured`). Redis outage does not take the app down; API calls fall back to MariaDB and the in-memory limiter.
 - Startup logs emit structured JSON events (`runtime.migrations_ready`, `runtime.legacy_dump_imported`, `runtime.legacy_import_complete`, `runtime.bootstrap_admin_updated`, `runtime.legacy_admin_repair`, `runtime.started`). They never include database URLs, secrets, dump rows, or PII.
 - The one-time `legacy-admin-repair` startup step reconciles admins missing from an earlier import where legacy blank emails were treated as duplicates. It assigns deterministic `legacy-admin-<aid>@imported.invalid` placeholders and records a migration-run marker so it never repeats or resurrects intentionally deleted admins.
+- The one-time `legacy-admin-group-repair` startup step re-imports Sourcebans++ web groups (`sb_groups.type != 3`; `type=1` is a web group, `type=3` is a server group) and links existing legacy admins to their group memberships. It records its own marker and never repeats.
 - Coolify application logs contain no secret values because environment variables are marked hidden/shown-once and runtime logs contain only event/status fields.
 
 ## Staff workflows

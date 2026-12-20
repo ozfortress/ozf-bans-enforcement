@@ -451,7 +451,7 @@ async function importAdminsAndGroups(
 			continue;
 		}
 		const type = asNumber(row.type, 0);
-		if (type !== 0) {
+		if (type === 3) {
 			await archiveRow(tx, ctx, 'sb_groups', legacyKey, {
 				gid,
 				type,

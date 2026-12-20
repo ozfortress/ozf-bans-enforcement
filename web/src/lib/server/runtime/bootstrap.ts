@@ -12,7 +12,7 @@ import { resolveEncryptionKey } from '../discord/crypto';
 import { getRuntimeDiscordWorker, type DiscordWorker } from '../discord';
 import { runLegacyImport } from '../importer/run';
 import { redactErrorSummary } from '../importer/mapping';
-import { repairMissingLegacyAdmins } from '../importer/repair-admins';
+import { repairMissingLegacyAdmins, repairLegacyAdminGroups } from '../importer/repair-admins';
 import { resetRuntimeRedisClientForTests } from '../api/redis';
 import { seedDefaultBanReasonsAndPresets } from '../reasons/seed';
 import {
@@ -241,6 +241,10 @@ export async function startProductionRuntime(env: RuntimeEnv = process.env): Pro
 		const repair = await repairMissingLegacyAdmins(databaseUrl);
 		if (repair.status === 'complete') {
 			console.log(JSON.stringify({ event: 'runtime.legacy_admin_repair', ...repair }));
+		}
+		const groupRepair = await repairLegacyAdminGroups(databaseUrl);
+		if (groupRepair.status === 'complete') {
+			console.log(JSON.stringify({ event: 'runtime.legacy_admin_group_repair', ...groupRepair }));
 		}
 	} catch (error) {
 		console.error(

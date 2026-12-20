@@ -298,9 +298,9 @@ INSERT INTO `sb_admins` VALUES
 
 -- sb_groups / sb_srvgroups: owner flag, negative mask, empty group
 INSERT INTO `sb_groups` VALUES
-(1,0,'Synthetic Moderators',13),
+(1,1,'Synthetic Moderators',13),
 (2,0,'Synthetic Negative Mask',-1),
-(3,0,'Synthetic Owner Group',16777216),
+(3,1,'Synthetic Owner Group',16777216),
 (4,0,'Synthetic Empty Group',0);
 
 INSERT INTO `sb_srvgroups` VALUES
