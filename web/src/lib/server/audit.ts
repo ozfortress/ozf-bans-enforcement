@@ -24,6 +24,7 @@ export type AuditEntityType =
 	| 'demo'
 	| 'webhook'
 	| 'audit'
+	| 'discord_delivery'
 	| 'system';
 
 /**

@@ -30,7 +30,15 @@ export const load: PageServerLoad = async ({ cookies, url }) => {
 		menu: {
 			owner: hasCapability(session.profile, 'owner'),
 			settings: hasCapability(session.profile, 'settings.manage'),
-			bans: hasCapability(session.profile, 'ban.create'),
+			bans:
+				hasCapability(session.profile, 'ban.create') ||
+				hasCapability(session.profile, 'ban.edit.all') ||
+				hasCapability(session.profile, 'ban.edit.own') ||
+				hasCapability(session.profile, 'ban.edit.group') ||
+				hasCapability(session.profile, 'ban.unban.any') ||
+				hasCapability(session.profile, 'ban.unban.own') ||
+				hasCapability(session.profile, 'ban.unban.group') ||
+				hasCapability(session.profile, 'ban.delete'),
 			admins: hasCapability(session.profile, 'admin.view'),
 			groups: hasCapability(session.profile, 'group.view'),
 			audit: session.profile.isOwner === true

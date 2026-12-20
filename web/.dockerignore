@@ -1,12 +1,12 @@
 node_modules
 .svelte-kit
 build
-.output
-coverage
 test-results
 playwright-report
-blob-report
+coverage
 .env
 .env.*
 !.env.example
-*.log
+*.sql
+tests
+docker-compose.test.yml

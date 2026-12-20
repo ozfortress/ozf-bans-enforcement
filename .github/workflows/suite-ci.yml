@@ -1,48 +1,120 @@
-name: Suite CI (baseline placeholder)
+name: Suite CI
 
 on:
   push:
     branches:
-      - rewrite/ozf-bans-suite
-      - ulw/ozf-bans-suite-w0
+      - '**'
     paths:
       - 'web/**'
       - 'docs/**'
       - 'scripts/**'
       - '.github/workflows/suite-ci.yml'
-      - '.nvmrc'
+      - 'README.md'
+      - 'package.json'
   pull_request:
     paths:
       - 'web/**'
       - 'docs/**'
       - 'scripts/**'
       - '.github/workflows/suite-ci.yml'
-      - '.nvmrc'
+      - 'README.md'
+      - 'package.json'
 
 permissions:
   contents: read
 
 jobs:
-  web-baseline:
+  web:
+    name: Web typecheck, tests, E2E
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: web
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
         with:
           node-version-file: '.nvmrc'
-
-      - name: Enable pinned pnpm
+      - name: Enable pnpm
         run: corepack enable
-
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-
       - name: Typecheck
         run: pnpm check
-
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
       - name: Unit tests
         run: pnpm test:unit
+      - name: Build production server
+        run: pnpm build
+      - name: Start test services
+        run: docker compose -f docker-compose.test.yml up -d --wait
+      - name: Integration tests
+        run: TEST_SERVICES=1 pnpm test:integration
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Playwright E2E
+        run: pnpm test:e2e
+      - name: Stop test services
+        if: always()
+        run: docker compose -f docker-compose.test.yml down -v --remove-orphans
+
+  docs-and-guards:
+    name: Docs, privacy, CI triggers, signed commits
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+      - name: Docs coverage and migration checks
+        run: |
+          node scripts/check-docs.mjs
+          node scripts/check-plugin-migration.mjs
+          node scripts/verify-plugin-ci-triggers.mjs
+          node scripts/verify-plugin-contract.mjs
+      - name: Privacy scan
+        run: node scripts/scan-repo-privacy.mjs
+      - name: Signed commits
+        run: |
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          node scripts/verify-signed-commits.mjs origin/main..HEAD
+
+  container:
+    name: Production container smoke
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build production image
+        run: docker build -f Dockerfile -t ozf-bans:ci .
+      - name: Start test services
+        run: docker compose -f docker-compose.test.yml up -d --wait
+      - name: Run container and verify health
+        run: |
+          docker run -d --name ozf-bans-ci --network ozf-bans-test_default -p 127.0.0.1:13000:3000 \
+            -e DATABASE_URL='mysql://ozf_test:ozf_test_password@mariadb:3306/ozf_bans_test' \
+            -e REDIS_URL='redis://redis:6379/0' \
+            -e ORIGIN='https://bans-ci.example.invalid' \
+            -e SESSION_SECRET='ci-synthetic-session-secret-32-chars-minimum' \
+            -e APP_ENCRYPTION_KEY='BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=' \
+            -e RUN_STARTUP_RUNTIME=1 \
+            -e UPLOAD_DIR=/app/data/uploads \
+            ozf-bans:ci
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:13000/healthz; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:13000/readyz
+          test "$(docker exec ozf-bans-ci id -u)" = "1000"
+          docker logs ozf-bans-ci | grep -q runtime.started
+      - name: Container logs and cleanup
+        if: always()
+        run: |
+          docker logs ozf-bans-ci || true
+          docker rm -f ozf-bans-ci || true
+          docker compose -f docker-compose.test.yml down -v --remove-orphans

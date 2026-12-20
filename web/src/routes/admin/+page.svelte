@@ -20,7 +20,15 @@
 
 	<ul class="flex flex-col gap-2 text-sm">
 		{#if data.menu.bans}
-			<li data-testid="menu-bans">Bans and comms</li>
+			<li data-testid="menu-bans">
+				<a href="/admin/bans" class="font-medium text-sky-700 underline">Bans</a>
+			</li>
+			<li data-testid="menu-comms">
+				<a href="/admin/comms" class="font-medium text-sky-700 underline">Comms</a>
+			</li>
+			<li>
+				<a href="/admin/evidence" class="font-medium text-sky-700 underline">Evidence uploads</a>
+			</li>
 		{/if}
 		{#if data.menu.admins}
 			<li data-testid="menu-admins">
@@ -33,7 +41,15 @@
 			</li>
 		{/if}
 		{#if data.menu.settings}
-			<li data-testid="menu-settings">Settings</li>
+			<li data-testid="menu-settings">
+				<a href="/admin/settings" class="font-medium text-sky-700 underline">Settings</a>
+			</li>
+			<li>
+				<a href="/admin/reasons" class="font-medium text-sky-700 underline">Reasons &amp; duration presets</a>
+			</li>
+			<li>
+				<a href="/admin/discord" class="font-medium text-sky-700 underline">Discord webhooks</a>
+			</li>
 		{/if}
 		{#if data.menu.audit}
 			<li data-testid="menu-audit">
@@ -46,4 +62,8 @@
 			</li>
 		{/if}
 	</ul>
+
+	<p class="text-sm text-slate-600">
+		This panel is for ozfortress staff only. Public submissions, appeals, and comments are disabled.
+	</p>
 </main>

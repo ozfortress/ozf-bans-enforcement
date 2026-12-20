@@ -1,12 +1,12 @@
 # Release announcement: ozf_bans v3.0.0 and the v2 hard cutoff
 
-This note is ready to share with TF2 server operators once the ozfortress
-owners fill in the cutoff date. The full guide is in
+This note is ready to share with TF2 server operators. The hard cutoff is
+**2027-01-01 (1 January 2027)**. The full guide is in
 [docs/plugin-migration.md](plugin-migration.md).
 
-> **Hard cutoff date: owner-set field, not set yet.**
-> `CUTOFF_DATE_OWNER_SET: YYYY-MM-DD` is a placeholder for the ozfortress
-> owners. Replace it with the agreed date before publishing this announcement.
+> **Hard cutoff date: 2027-01-01 (1 January 2027).**
+> Set by the ozfortress owners. Upgrade every enforcement server to v3.0.0
+> before that date.
 
 ## What's changing
 
@@ -59,9 +59,8 @@ over HTTPS and sends only the checked player's SteamID.
 - **Rollback:** you can stop enforcement at any time by setting
   `ozf_bans_enforce 0` and `ozf_bans_enforce_comms 0`. See the rollback section
   of the migration guide for the before-cutoff and after-cutover details.
-- **Hard cutoff date:** the ozfortress owners set the date and replace the
-  placeholder above before publication. After that date v2.0.3 is out of
-  support and stays stale.
+- **Hard cutoff date:** **2027-01-01 (1 January 2027)**, set by the
+  ozfortress owners. After that date v2.0.3 is out of support and stays stale.
 
 Read the full install, verification, fail-open, and rollback instructions in
 [docs/plugin-migration.md](plugin-migration.md). Report problems at

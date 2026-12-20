@@ -146,8 +146,8 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
 		key: 'config.enablesubmit',
 		group: 'features',
 		type: 'boolean',
-		defaultValue: '1',
-		description: 'Gates public ban report submissions.'
+		defaultValue: '0',
+		description: 'Legacy flag; public submissions are disabled because this panel is staff-only.'
 	},
 	{
 		key: 'config.enablecomms',

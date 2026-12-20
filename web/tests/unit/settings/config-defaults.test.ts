@@ -38,7 +38,7 @@ describe('settings catalog and validation', () => {
 		expect(DEFAULT_SETTINGS_STORED['banlist.bansperpage']).toBe('100');
 		expect(DEFAULT_SETTINGS_STORED['config.enablepubliccomments']).toBe('0');
 		expect(DEFAULT_SETTINGS_STORED['config.enableprotest']).toBe('0');
-		expect(DEFAULT_SETTINGS_STORED['config.enablesubmit']).toBe('1');
+		expect(DEFAULT_SETTINGS_STORED['config.enablesubmit']).toBe('0');
 		expect(DEFAULT_SETTINGS_STORED['config.enablecomms']).toBe('1');
 		expect(DEFAULT_SETTINGS_STORED['config.enablesteamlogin']).toBe('0');
 		expect(DEFAULT_SETTINGS_STORED['banlist.hideplayerips']).toBe('1');
