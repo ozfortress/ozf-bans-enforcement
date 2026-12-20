@@ -6,10 +6,10 @@ check that it loaded, what happens when the API can't be reached, and how to
 roll back. A short announcement you can share with server owners lives in
 [docs/plugin-v3-release-announcement.md](plugin-v3-release-announcement.md).
 
-> **Hard cutoff date: owner-set field, not set yet.**
-> `CUTOFF_DATE_OWNER_SET: YYYY-MM-DD` is a placeholder. The ozfortress owners
-> must replace it with the agreed date before this guide or the announcement
-> is published. No production date is assumed in this repository.
+> **Hard cutoff date: 2027-01-01 (1 January 2027).**
+> The ozfortress owners have set the hard cutoff to **2027-01-01**. Until then
+> the legacy database remains available for rollback; from that date v2.0.3
+> enforcement is out of support and continues to poll stale legacy data only.
 
 ## Why v2.0.3 runs out of date
 
@@ -141,11 +141,9 @@ mind when you schedule maintenance or network changes.
 
 ## Hard cutoff checklist
 
-The hard cutoff is the owner-set date in the placeholder at the top of this
-guide. Before publication, the ozfortress owners replace
-`CUTOFF_DATE_OWNER_SET: YYYY-MM-DD` with the confirmed date and communicate
-it through the release channels. Until then, treat the date as unknown, not
-as today.
+The hard cutoff is **2027-01-01 (1 January 2027)**, set by the ozfortress
+owners. Before that date, make sure every enforcement server has moved to
+v3.0.0; communicate the date through the release channels.
 
 At cutoff:
 

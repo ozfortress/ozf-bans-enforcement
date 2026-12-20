@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(SCRIPT_DIR, "..");
 
-export const CUTOFF_PLACEHOLDER = "CUTOFF_DATE_OWNER_SET";
+export const CUTOFF_DATE = "2027-01-01";
 
 const CONVARS = [
   "ozf_bans_api_url",
@@ -40,10 +40,11 @@ function checkConvars(errors, docName, text) {
 
 function checkCutoff(errors, docName, text) {
   checkRequired(errors, docName, text, "hard cutoff topic", /hard cutoff/i);
-  checkRequired(errors, docName, text, "owner-set date field", /owner-set/i);
-  checkRequired(errors, docName, text, "cutoff date placeholder", new RegExp(CUTOFF_PLACEHOLDER));
-  checkRequired(errors, docName, text, "placeholder wording", /\bplaceholder\b/i);
-  checkRequired(errors, docName, text, "date format placeholder", /YYYY-MM-DD/);
+  checkRequired(errors, docName, text, "owner-set statement", /owner-set|set by the ozfortress owners/i);
+  checkRequired(errors, docName, text, "fixed cutoff date", new RegExp(CUTOFF_DATE));
+  if (/CUTOFF_DATE_OWNER_SET|YYYY-MM-DD/.test(text)) {
+    errors.push(`${docName}: cutoff date placeholder still present`);
+  }
 }
 
 function checkNoRegistration(errors, docName, text) {
@@ -151,8 +152,8 @@ function runNegativeProbes(docs) {
       `${docs.migration}\nEnter your MySQL password in databases.cfg before loading the plugin.\n`,
     ],
     [
-      "missing owner-set date placeholder",
-      docs.migration.replaceAll(CUTOFF_PLACEHOLDER, "2027-01-01"),
+      "missing fixed cutoff date",
+      docs.migration.replaceAll(CUTOFF_DATE, "YYYY-MM-DD"),
     ],
   ];
 

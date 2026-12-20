@@ -7,8 +7,8 @@ This SourceMod plugin for Team Fortress 2 is intended for server providers partn
 > database directly and stop receiving new bans and comms at the hard cutoff
 > when legacy database writes end. There is no dual-write path, no automatic
 > upgrade, and v3.0.0 is **not compatible** with the v2 MySQL configuration.
-> Install v3.0.0 on every enforcement server before the cutoff. The cutoff
-> date (set by the ozfortress owners), operator checklist, verification steps,
+> Install v3.0.0 on every enforcement server before the cutoff on **2027-01-01
+> (1 January 2027)**. The cutoff date, operator checklist, verification steps,
 > and rollback notes are published in
 > [docs/plugin-migration.md](docs/plugin-migration.md). A shareable summary
 > sits in
