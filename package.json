@@ -3,6 +3,8 @@
   "private": true,
   "scripts": {
     "check:docs": "node scripts/check-docs.mjs",
+    "check:privacy": "node scripts/scan-repo-privacy.mjs",
+    "verify:signed-commits": "node scripts/verify-signed-commits.mjs",
     "check:plugin-migration": "node scripts/check-plugin-migration.mjs",
     "test:ci-triggers": "node scripts/verify-plugin-ci-triggers.mjs",
     "fetch:ripext": "node scripts/fetch-ripext.mjs",
