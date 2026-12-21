@@ -7,6 +7,7 @@ export interface SteamIdFormats {
 	steam2: string;
 	steam3: string;
 	profileUrl: string;
+	ozfortressUrl: string;
 }
 
 export function steamIdFormats(input: string | null | undefined): SteamIdFormats | null {
@@ -21,6 +22,7 @@ export function steamIdFormats(input: string | null | undefined): SteamIdFormats
 		steam64,
 		steam2: `STEAM_0:${y}:${z}`,
 		steam3: `[U:1:${accountId}]`,
-		profileUrl: `https://steamcommunity.com/profiles/${steam64}`
+		profileUrl: `https://steamcommunity.com/profiles/${steam64}`,
+		ozfortressUrl: `https://ozfortress.com/users/steam_id/${steam64}`
 	};
 }

@@ -91,6 +91,7 @@ export async function resetE2eAccounts(): Promise<void> {
 			await db.insert(admins).values({
 				username: account.username,
 				email: account.email,
+				steamId: 'steamId' in account ? account.steamId : null,
 				passwordHash: hash,
 				capabilities: [...account.capabilities],
 				isOwner: account.isOwner,

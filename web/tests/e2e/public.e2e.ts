@@ -195,6 +195,11 @@ test('public ban list shows active bans with admins and IP details withheld', as
 		'href',
 		'https://steamcommunity.com/profiles/76561199999999101'
 	);
+	await expect(steamRow.getByTestId('ozf-profile-link')).toHaveAttribute(
+		'href',
+		'https://ozfortress.com/users/steam_id/76561199999999101'
+	);
+	await expect(steamRow.getByTestId('ozf-profile-link')).toHaveAttribute('target', '_blank');
 
 	const html = await page.content();
 	for (const secret of [
@@ -223,6 +228,10 @@ test('copy SteamID dialog offers all three SteamID formats', async ({ page, cont
 	await expect(dialog).toContainText('76561199999999101');
 	await expect(dialog).toContainText('STEAM_0:1:1019866686');
 	await expect(dialog).toContainText('[U:1:2039733373]');
+	await expect(dialog.getByTestId('ozf-profile-dialog-link')).toHaveAttribute(
+		'href',
+		'https://ozfortress.com/users/steam_id/76561199999999101'
+	);
 
 	await dialog.getByTestId('steam-copy-steam2').click();
 	await expect(dialog.getByTestId('steam-copy-steam2')).toHaveText('Copied');

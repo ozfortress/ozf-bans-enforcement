@@ -43,6 +43,10 @@ test('owner logs in, sees owner-only menu, and logs out with session revoked', a
 
 	await expect(page.getByTestId('account-username')).toHaveText(owner.username);
 	await expect(page.getByTestId('account-email')).toHaveText(owner.email);
+	await expect(page.getByTestId('account-ozf-profile-link')).toHaveAttribute(
+		'href',
+		'https://ozfortress.com/users/steam_id/76561199999999111'
+	);
 	await expect(page.getByTestId('owner-only-menu')).toBeVisible();
 	await expect(page.getByTestId('account-capabilities')).toContainText('Owner');
 

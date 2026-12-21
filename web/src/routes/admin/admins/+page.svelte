@@ -127,7 +127,7 @@
 								<td>{admin.email ?? 'hidden'}</td>
 								<td class="cell-mono">
 									{#if admin.steamId}
-										<SteamId steamId={admin.steamId} name={admin.username} />
+										<SteamId steamId={admin.steamId} name={admin.username} ozfLink />
 									{:else}
 										<span class="cell-muted">—</span>
 									{/if}

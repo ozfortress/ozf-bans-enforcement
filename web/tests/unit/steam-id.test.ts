@@ -7,13 +7,15 @@ describe('SteamID format helpers', () => {
 			steam64: '76561199999999101',
 			steam2: 'STEAM_0:1:1019866686',
 			steam3: '[U:1:2039733373]',
-			profileUrl: 'https://steamcommunity.com/profiles/76561199999999101'
+			profileUrl: 'https://steamcommunity.com/profiles/76561199999999101',
+			ozfortressUrl: 'https://ozfortress.com/users/steam_id/76561199999999101'
 		});
 		expect(steamIdFormats('76561197960265728')).toEqual({
 			steam64: '76561197960265728',
 			steam2: 'STEAM_0:0:0',
 			steam3: '[U:1:0]',
-			profileUrl: 'https://steamcommunity.com/profiles/76561197960265728'
+			profileUrl: 'https://steamcommunity.com/profiles/76561197960265728',
+			ozfortressUrl: 'https://ozfortress.com/users/steam_id/76561197960265728'
 		});
 	});
 

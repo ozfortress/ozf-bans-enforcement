@@ -2627,6 +2627,14 @@ legend {
 	}
 }
 
+.steam-profile {
+	display: inline-flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px;
+	min-width: 0;
+}
+
 .steam-id {
 	display: inline-flex;
 	align-items: center;
@@ -2661,6 +2669,43 @@ legend {
 	color: var(--muted);
 }
 
+.ozf-profile-link {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	min-height: 0;
+	padding: 1px 6px;
+	border: 1px solid var(--line);
+	border-radius: var(--radius-pill);
+	color: var(--muted);
+	font-family: var(--font-mono);
+	font-size: 10px;
+	font-weight: 500;
+	line-height: 1.5;
+	letter-spacing: 0.03em;
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+.ozf-profile-link:hover {
+	border-color: var(--brand);
+	color: var(--brand);
+	text-decoration: none;
+}
+
+.ozf-profile-link .icon {
+	color: inherit;
+}
+
+.profile-link-line {
+	margin-top: 4px;
+}
+
+.profile-link-line .ozf-profile-link {
+	padding: 3px 8px;
+	font-size: 11px;
+}
+
 .data-table .steam-id-link,
 .data-table .steam-profile-link {
 	min-height: 0;
@@ -2675,6 +2720,18 @@ legend {
 }
 
 .data-table .steam-id-link:hover {
+	color: var(--brand);
+}
+
+.data-table .ozf-profile-link {
+	min-height: 0;
+	margin: 0;
+	padding: 1px 6px;
+	font-weight: 500;
+	color: var(--muted);
+}
+
+.data-table .ozf-profile-link:hover {
 	color: var(--brand);
 }
 
@@ -2774,6 +2831,16 @@ legend {
 	font-family: var(--font-mono);
 	font-size: 12px;
 	overflow-wrap: anywhere;
+}
+
+.steam-copy-links {
+	display: flex;
+	margin-top: 12px;
+}
+
+.steam-copy-links .ozf-profile-link {
+	padding: 4px 9px;
+	font-size: 11px;
 }
 
 @media (max-width: 420px) {

@@ -287,7 +287,7 @@
 			<div class="panel-header">
 				<div class="panel-heading">
 					<h2 id="ban-history-heading" class="panel-title">Player history</h2>
-					<div class="panel-note"><SteamId steamId={data.history.steamId} /></div>
+					<div class="panel-note"><SteamId steamId={data.history.steamId} ozfLink /></div>
 				</div>
 			</div>
 			<div class="history-grid">

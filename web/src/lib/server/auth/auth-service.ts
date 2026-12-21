@@ -76,6 +76,7 @@ export interface AccountProfile {
 	id: number;
 	username: string;
 	email: string;
+	steamId: string | null;
 	isOwner: boolean;
 	capabilities: string[];
 }
@@ -103,6 +104,7 @@ function profileFromAccess(access: AdminAccessRecord): AccountProfile {
 		id: access.admin.id,
 		username: access.admin.username,
 		email: access.admin.email,
+		steamId: access.admin.steamId ?? null,
 		isOwner: access.permissions.isOwner,
 		capabilities: access.permissions.capabilities
 	};

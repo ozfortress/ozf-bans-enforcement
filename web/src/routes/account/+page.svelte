@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Icon from '#lib/components/Icon.svelte';
+	import OzfProfileLink from '#lib/components/OzfProfileLink.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -23,6 +24,16 @@
 			<div class="profile-lines">
 				<p class="profile-line" data-testid="account-username">{data.profile.username}</p>
 				<p class="profile-line" data-testid="account-email">{data.profile.email}</p>
+				{#if data.profile.steamId}
+					<p class="profile-line profile-link-line">
+						<OzfProfileLink
+							steamId={data.profile.steamId}
+							label="ozfortress profile"
+							title="View your ozfortress profile"
+							testId="account-ozf-profile-link"
+						/>
+					</p>
+				{/if}
 			</div>
 		</div>
 		<div class="page-actions">

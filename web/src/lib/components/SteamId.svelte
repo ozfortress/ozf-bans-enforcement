@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import OzfProfileLink from '#lib/components/OzfProfileLink.svelte';
 	import { steamIdFormats } from '../steam-id';
 
 	interface Props {
@@ -8,9 +9,16 @@
 		name?: string | null;
 		class?: string;
 		profileLink?: boolean;
+		ozfLink?: boolean;
 	}
 
-	let { steamId = null, name = null, class: className = '', profileLink = true }: Props = $props();
+	let {
+		steamId = null,
+		name = null,
+		class: className = '',
+		profileLink = true,
+		ozfLink = false
+	}: Props = $props();
 	let open = $state(false);
 	let copied = $state('');
 	let closeButton = $state<HTMLButtonElement | null>(null);
@@ -62,6 +70,9 @@
 			</a>
 		{:else}
 			<span class="mono">{formats.steam64}</span>
+		{/if}
+		{#if ozfLink}
+			<OzfProfileLink steamId={formats.steam64} />
 		{/if}
 		<button
 			type="button"
@@ -122,6 +133,13 @@
 								</button>
 							</div>
 						{/each}
+					</div>
+					<div class="steam-copy-links">
+						<OzfProfileLink
+							steamId={formats.steam64}
+							label="Open ozfortress profile"
+							testId="ozf-profile-dialog-link"
+						/>
 					</div>
 				</div>
 			</div>

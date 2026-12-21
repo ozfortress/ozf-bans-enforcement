@@ -27,6 +27,7 @@ export const E2E_ACCOUNTS = {
 		username: 'e2e_owner',
 		email: 'e2e-owner@example.test',
 		password: 'e2e-owner-password-1',
+		steamId: '76561199999999111',
 		capabilities: [] as string[],
 		isOwner: true
 	},
